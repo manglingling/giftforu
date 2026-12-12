@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>集市管理中心</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="./ui.css">
+</head>
+<body class="admin-page">
+  <main class="admin-shell">
+    <header class="admin-header">
+      <div><h1>集市管理中心</h1><p class="admin-tenant" id="super-operator" hidden></p></div>
+      <button class="secondary" type="button" id="super-logout" hidden>退出</button>
+    </header>
+    <form class="gift-form admin-card" id="admin-login" method="post" hidden>
+      <h2>超级管理员登录</h2>
+      <label>账号<input name="username" autocomplete="username" required></label>
+      <label>密码<input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="confirm" type="submit">登录管理中心</button>
+    </form>
+    <p id="admin-note" class="form-note" role="status"></p>
+    <section id="super-content" hidden></section>
+  </main>
+  <script type="module" src="./super.js"></script>
+</body>
+</html>

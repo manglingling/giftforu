@@ -1,0 +1,310 @@
+from datetime import datetime
+from heapq import heappop, heappush
+from itertools import count
+from pathlib import Path
+from random import Random
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from gifts_server import BEIJING_TIME, GAME_REWARDS, Bazaar, Invalid, digest
+from market_games import MARKET_DIFFICULTY, MARKET_GAMES, TRACKS, generate_market_game, neighbors, turn_piece, valid_market_solution
+
+
+def connect_rails(layout):
+    start, exit_cell, size = (layout[key] for key in ('start', 'exit', 'size'))
+    signals = frozenset(layout['signals'])
+    tiles = layout['tiles'].copy()
+
+    def accepts(cell, mask):
+        return mask in TRACKS and (tiles[cell] in (5, 10)) == (mask in (5, 10))
+
+    def follow(cell, incoming, seen, path):
+        if cell == exit_cell and signals <= seen and accepts(cell, incoming | 2):
+            return {**path, cell: incoming | 2}
+        for adjacent, outgoing, reverse in neighbors(cell, size):
+            if outgoing == incoming or adjacent in seen or not accepts(cell, incoming | outgoing):
+                continue
+            solved = follow(adjacent, reverse, seen | {adjacent}, {**path, cell: incoming | outgoing})
+            if solved:
+                return solved
+        return None
+
+    solved = follow(start, 8, {start}, {})
+    for cell, mask in solved.items():
+        tiles[cell] = mask
+    return tiles
+
+
+def pack_candy(layout):
+    size = layout['size']
+    free = frozenset(range(size ** 2)) - set(layout['blocked'])
+    placements = {cell: [] for cell in free}
+    for index, shape in enumerate(layout['pieces']):
+        for turns in range(4):
+            for y in range(size - max(dy for _, dy in shape)):
+                for x in range(size - max(dx for dx, _ in shape)):
+                    cells = frozenset((y + dy) * size + x + dx for dx, dy in shape)
+                    if cells <= free:
+                        for cell in cells:
+                            placements[cell].append((index, cells, [x, y, turns]))
+            shape = turn_piece(shape)
+
+    def place(empty, used):
+        if not empty:
+            return {}
+        options = min(
+            ([move for move in placements[cell] if move[0] not in used and move[1] <= empty]
+             for cell in empty), key=len)
+        for index, cells, position in options:
+            answer = place(empty - cells, used | {index})
+            if answer is not None:
+                return {**answer, index: position}
+        return None
+
+    solved = place(free, set())
+    return [solved[index] for index in range(len(layout['pieces']))]
+
+
+def sort_recycling(layout):
+    capacity = layout['capacity']
+    initial = tuple(tuple(items) for items in layout['bins'])
+    serial = count()
+    queue = [(0, next(serial), initial, ())]
+    seen = {}
+    while queue:
+        _, _, bins, path = heappop(queue)
+        state = tuple(sorted(bins))
+        if seen.get(state, len(path) + 1) <= len(path):
+            continue
+        seen[state] = len(path)
+        if all(not source or len(source) == capacity and len(set(source)) == 1 for source in bins):
+            return [list(move) for move in path]
+        for i, source in enumerate(bins):
+            if not source:
+                continue
+            kind = source[-1]
+            same = next((k for k, item in enumerate(reversed(source)) if item != kind), len(source))
+            destinations = set()
+            for j, target in enumerate(bins):
+                if (i == j or len(target) == capacity or target in destinations or
+                        (target and target[-1] != kind) or (not target and same == len(source))):
+                    continue
+                destinations.add(target)
+                moved = min(same, capacity - len(target))
+                updated = list(bins)
+                updated[i] = source[:-moved]
+                updated[j] = target + source[-moved:]
+                groups = sum(sum(a != b for a, b in zip(items, items[1:])) + bool(items) for items in updated)
+                heappush(queue, (len(path) + groups, next(serial), tuple(updated), path + ((i, j),)))
+    raise AssertionError('Unsolvable sorting board')
+
+
+def solve_market_game(kind, layout):
+    if kind == 'rails':
+        return connect_rails(layout)
+    if kind == 'kitchen':
+        return [order['period'] * (order['low'] + order['high']) // 4000 for order in layout['orders']]
+    if kind == 'echo':
+        return [stage['notes'][::-1] if stage.get('reverse') else stage['notes'] for stage in layout['stages']]
+    if kind == 'candy':
+        return pack_candy(layout)
+    return sort_recycling(layout)
+
+
+class MarketGamesTest(unittest.TestCase):
+    def test_generators_produce_solvable_distinct_challenges_and_screen_answers(self):
+        for kind, (generate, _) in MARKET_GAMES.items():
+            with self.subTest(kind=kind):
+                difficulty = {key: field['default'] for key, field in MARKET_DIFFICULTY[kind].items()}
+                layouts = [generate(Random(seed), **difficulty) for seed in range(8)]
+                self.assertEqual(len({repr(layout) for layout in layouts}), len(layouts))
+                for layout in layouts:
+                    answer = solve_market_game(kind, layout)
+                    self.assertTrue(valid_market_solution(kind, layout, answer))
+                    for invalid in (True, {'completed': 1}, answer[:-1], [False, *answer[1:]]):
+                        self.assertFalse(valid_market_solution(kind, layout, invalid))
+
+    def test_generators_apply_difficulty_and_remain_solvable(self):
+        for size in (4, 6):
+            rails = generate_market_game('rails', {'board_size': size, 'signal_count': 4})
+            self.assertEqual((rails['size'], len(rails['signals'])), (size, 4))
+            self.assertTrue(valid_market_solution('rails', rails, solve_market_game('rails', rails)))
+            candy = generate_market_game('candy', {'box_size': size})
+            self.assertEqual(candy['size'], size)
+            self.assertTrue(valid_market_solution('candy', candy, solve_market_game('candy', candy)))
+        for materials in (3, 7):
+            layout = generate_market_game('sort', {'material_count': materials})
+            self.assertEqual(len(layout['bins']), materials + 2)
+            self.assertEqual(len({item for items in layout['bins'] for item in items}), materials)
+            self.assertTrue(valid_market_solution('sort', layout, solve_market_game('sort', layout)))
+        echo = generate_market_game('echo', {'round_count': 3, 'memory_length': 10})
+        self.assertEqual([len(stage['notes']) for stage in echo['stages']], [8, 9, 10])
+        kitchen = generate_market_game('kitchen', {'order_count': 8, 'heat_window': 15})
+        self.assertEqual(len(kitchen['orders']), 8)
+        self.assertEqual(kitchen['orders'][-1]['high'] - kitchen['orders'][-1]['low'], 150)
+        self.assertTrue(valid_market_solution('kitchen', kitchen, solve_market_game('kitchen', kitchen)))
+
+    def test_echo_checks_playback_order_and_preserves_existing_rounds(self):
+        new = generate_market_game('echo', {'round_count': 5, 'memory_length': 6})
+        self.assertTrue(all('reverse' not in stage for stage in new['stages']))
+        self.assertTrue(valid_market_solution('echo', new, [stage['notes'] for stage in new['stages']]))
+        legacy = {'stages': [{'notes': [0, 1, 2], 'reverse': True}, {'notes': [0, 3], 'reverse': False}]}
+        self.assertTrue(valid_market_solution('echo', legacy, [[2, 1, 0], [0, 3]]))
+        self.assertFalse(valid_market_solution('echo', legacy, [[0, 1, 2], [0, 3]]))
+
+    def test_difficulty_preview_and_save_do_not_change_inflight_games(self):
+        web = Path(__file__).resolve().parents[1] / 'dist'
+        with TemporaryDirectory() as temp:
+            app = Bazaar(Path(temp) / 'first.sqlite3', web)
+            other = Bazaar(Path(temp) / 'other.sqlite3', web)
+            with app.transaction() as c:
+                app.set_account(c, {'username': 'hero', 'password': 'test-password'})
+                app.set_admin(c, {'username': 'admin', 'password': 'test-admin-password'})
+                hero = c.execute('SELECT player FROM main_account WHERE slot=1').fetchone()[0]
+                token, _ = app.authenticate(c, {'username': 'admin', 'password': 'test-admin-password'},
+                                             'admin', 'admin_account', 'admin_sessions')
+                session = digest(token)
+                rules = [{'game': kind, 'enabled': int(kind in ('echo', 'maze')), 'daily_limit': 2,
+                          'reward': GAME_REWARDS[kind]} for kind in GAME_REWARDS]
+                app.admin(c, 'games', {'games_enabled': 1, 'maze_region_size': 5, 'game_rules': rules})
+                before = app.start_market_game(c, hero, 'echo', {'difficulty': {'round_count': 2}}, app.game_settings(c, 'echo'))
+                maze = app.start_maze(c, hero, {})
+                self.assertEqual(len(before['layout']['stages']), 5)
+                self.assertEqual(maze['size'], 10)
+                existing = app.start_market_game(c, session, 'echo', {}, preview=True)
+                tuned = {'round_count': 2, 'memory_length': 4}
+                draft = app.start_market_game(c, session, 'echo', {'replace': existing['id'], 'difficulty': tuned}, preview=True)
+                self.assertEqual(draft['preview_difficulty'], tuned)
+                self.assertEqual([len(stage['notes']) for stage in draft['layout']['stages']], [3, 4])
+                self.assertEqual(app.game_difficulty(c, 'echo'), {'round_count': 5, 'memory_length': 7})
+                draft_maze = app.start_maze_preview(c, session, {'difficulty': {'region_size': 7}})
+                self.assertEqual(draft_maze['size'], 14)
+                self.assertEqual(app.game_difficulty(c, 'maze')['region_size'], 5)
+                self.assertEqual(app.game_usage(c, hero, app.game_settings(c, 'echo'))['used'], 1)
+                with self.assertRaises(Invalid):
+                    app.start_market_game(c, session, 'kitchen', {'difficulty': {'heat_window': 0}}, preview=True)
+
+                rules[0]['difficulty'] = {'region_size': 7}
+                echo_rule = next(rule for rule in rules if rule['game'] == 'echo')
+                echo_rule['difficulty'] = {'round_count': 2, 'memory_length': True}
+                with self.assertRaises(Invalid):
+                    app.admin(c, 'games', {'games_enabled': 1, 'game_rules': rules})
+                self.assertEqual(app.game_difficulty(c, 'maze')['region_size'], 5)
+                echo_rule['difficulty'] = tuned
+                app.admin(c, 'games', {'games_enabled': 1, 'game_rules': rules})
+                self.assertEqual(app.start_maze(c, hero, {'replace': maze['id']}), maze)
+                self.assertEqual(app.start_market_game(c, hero, 'echo', {'replace': before['id']},
+                                                       app.game_settings(c, 'echo')), before)
+                app.finish_market_game(c, hero, 'echo', {'id': before['id'],
+                    'solution': solve_market_game('echo', before['layout'])})
+            app = Bazaar(app.db, web)
+            with app.transaction() as c, other.transaction() as separate:
+                settings = app.game_settings(c, 'echo')
+                fresh = app.start_market_game(c, hero, 'echo', {'replace': before['id']}, settings)
+                self.assertEqual([len(stage['notes']) for stage in fresh['layout']['stages']], [3, 4])
+                app.end_maze(c, {'id': maze['id']})
+                self.assertEqual(app.start_maze(c, hero, {'replace': maze['id']})['size'], 14)
+                self.assertEqual(other.game_difficulty(separate, 'echo'), {'round_count': 5, 'memory_length': 7})
+
+    def test_quota_day_saved_reward_editor_switch_preview_and_reset(self):
+        web = Path(__file__).resolve().parents[1] / 'dist'
+        with TemporaryDirectory() as temp, patch('gifts_server.datetime') as clock:
+            first = Bazaar(Path(temp) / 'first.sqlite3', web)
+            other = Bazaar(Path(temp) / 'other.sqlite3', web)
+            clock.now.return_value = datetime(2026, 12, 3, 23, 59, tzinfo=BEIJING_TIME)
+            with first.transaction() as c, other.transaction() as separate:
+                first.set_account(c, {'username': 'hero', 'password': 'test-password'})
+                first.set_admin(c, {'username': 'admin', 'password': 'test-admin-password'})
+                hero = c.execute('SELECT player FROM main_account WHERE slot=1').fetchone()[0]
+                token, _ = first.authenticate(c, {'username': 'admin', 'password': 'test-admin-password'},
+                                              'admin', 'admin_account', 'admin_sessions')
+                session = digest(token)
+                stars = first.state(c, hero)['wallet']['stars']
+                preview = first.start_market_game(c, session, 'rails', {}, preview=True)
+                self.assertEqual(first.finish_market_game(c, session, 'rails', {'id': preview['id'],
+                    'solution': solve_market_game('rails', preview['layout'])}, preview=True), {'reward': 0})
+                self.assertEqual(first.maze_usage(c, hero)['used'], 0)
+                self.assertEqual(first.state(c, hero)['wallet']['stars'], stars)
+
+                order = ('kitchen', 'maze', *(kind for kind in GAME_REWARDS if kind not in ('kitchen', 'maze')))
+                rules = [{'game': kind, 'enabled': int(kind in ('kitchen', 'maze')), 'daily_limit': 1,
+                          'reward': {'kitchen': 40, 'maze': 90}.get(kind, GAME_REWARDS[kind])} for kind in order]
+                first.admin(c, 'games', {'games_enabled': 1, 'game_rules': rules, 'maze_region_size': 5})
+                self.assertEqual(other.game_settings(separate)['type'], 'none')
+                settings = first.game_settings(c, 'kitchen')
+                active = first.start_market_game(c, hero, 'kitchen', {}, settings)
+                self.assertEqual(active['started_day'], '2026-12-03')
+                self.assertEqual(first.start_market_game(c, hero, 'kitchen', {}, settings), active)
+                self.assertEqual(first.admin(c, 'list', {})['market_games_active'][0]['id'], active['id'])
+                maze = first.start_maze(c, hero, {})
+                self.assertEqual(maze['reward'], 90)
+                cards = first.game_catalog(c, settings['day'], hero)
+                self.assertEqual([card['game'] for card in cards], ['kitchen', 'maze'])
+                self.assertTrue(all(card['used'] == 1 and card['done'] == 0 and card['active'] for card in cards))
+                with self.assertRaises(Invalid):
+                    first.admin(c, 'games', {'games_enabled': 1, 'game_rules': [rules[0]] * len(rules)})
+                self.assertEqual(first.game_catalog(c, settings['day'], hero), cards)
+
+                clock.now.return_value = datetime(2026, 12, 4, 0, 1, tzinfo=BEIJING_TIME)
+                rules[0]['reward'] = 70
+                first.admin(c, 'games', {'games_enabled': 1, 'game_rules': rules})
+                settings = first.game_settings(c, 'kitchen')
+                self.assertEqual(first.start_market_game(c, hero, 'kitchen', {}, settings), active)
+                with self.assertRaises(Invalid):
+                    first.finish_market_game(c, hero, 'kitchen', {'id': active['id'], 'solution': False})
+                answer = {'id': active['id'], 'solution': solve_market_game('kitchen', active['layout'])}
+                for _ in range(2):
+                    self.assertEqual(first.finish_market_game(c, hero, 'kitchen', answer),
+                                     {'reward': 40, 'stars': stars + 40})
+                self.assertEqual(first.game_usage(c, hero, settings)['used'], 0)
+                self.assertEqual(first.game_catalog(c, '2026-12-03', hero)[0]['done'], 1)
+                self.assertEqual(first.end_maze(c, {'id': maze['id']}), {'refunded_day': '2026-12-03'})
+                fresh = first.start_market_game(c, hero, 'kitchen', {'replace': active['id']}, settings)
+                self.assertNotEqual(fresh['id'], active['id'])
+                self.assertEqual(fresh['reward'], 70)
+                with self.assertRaises(Invalid):
+                    first.admin(c, 'game-end', {'game': 'kitchen', 'id': active['id']})
+                ended = first.admin(c, 'game-end', {'game': 'kitchen', 'id': fresh['id']})
+                self.assertEqual(ended, {'refunded_day': '2026-12-04'})
+                self.assertEqual(first.game_usage(c, hero, settings)['used'], 0)
+                with self.assertRaises(Invalid):
+                    first.finish_market_game(c, hero, 'kitchen', {'id': fresh['id'],
+                        'solution': solve_market_game('kitchen', fresh['layout'])})
+                first.reset_player(c, {'confirm': '重置', 'mode': 'keep'})
+                self.assertIsNone(first.current_market_game(c, hero, 'kitchen'))
+                self.assertIsNone(first.current_maze(c, hero))
+                self.assertEqual(first.game_settings(c)['type'], 'kitchen')
+                self.assertEqual(first.current_market_game(c, session, 'rails', preview=True)['id'], preview['id'])
+
+    def test_migration_preserves_previous_open_game_and_inflight_quota(self):
+        web = Path(__file__).resolve().parents[1] / 'dist'
+        with TemporaryDirectory() as temp, patch('gifts_server.datetime') as clock:
+            clock.now.return_value = datetime(2026, 12, 3, 22, 0, tzinfo=BEIJING_TIME)
+            path = Path(temp) / 'previous.sqlite3'
+            app = Bazaar(path, web)
+            with app.transaction() as c:
+                app.set_account(c, {'username': 'hero', 'password': 'test-password'})
+                hero = c.execute('SELECT player FROM main_account WHERE slot=1').fetchone()[0]
+                app.admin(c, 'games', {'games_enabled': 1, 'game_type': 'maze', 'maze_region_size': 5})
+                maze = app.start_maze(c, hero, {})
+                app.admin(c, 'games', {'games_enabled': 1, 'game_type': 'kitchen', 'maze_reward': 88, 'maze_daily_limit': 2})
+                c.execute('INSERT INTO maze_daily_usage VALUES (?,?,2)', (hero, '2026-12-04'))
+                c.execute('DROP TABLE game_daily_usage')
+                c.execute('DROP TABLE game_rules')
+
+            clock.now.return_value = datetime(2026, 12, 4, 1, 0, tzinfo=BEIJING_TIME)
+            for _ in range(2):
+                app = Bazaar(path, web)
+                with app.transaction() as c:
+                    settings = app.game_settings(c)
+                    self.assertEqual((settings['type'], settings['reward'], settings['daily_limit']), ('kitchen', 88, 2))
+                    card, = app.game_catalog(c, settings['day'], hero)
+                    self.assertEqual((card['game'], card['used'], card['done']), ('kitchen', 2, 2))
+                    self.assertEqual(app.current_maze(c, hero), maze)
+                    with self.assertRaises(Invalid) as capped:
+                        app.start_market_game(c, hero, 'kitchen', {}, settings)
+                    self.assertEqual(capped.exception.code, 'errGameLimit')
+            with app.transaction() as c:
+                self.assertEqual(app.end_maze(c, {'id': maze['id']}), {'refunded_day': '2026-12-03'})
+                self.assertEqual(app.game_usage(c, hero, app.game_settings(c, 'kitchen'))['used'], 2)

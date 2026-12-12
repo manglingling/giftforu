@@ -1,0 +1,90 @@
+.maze-game[hidden], .games-card[hidden], .maze-game [hidden] { display:none; }
+.games-shell:has(.maze-game:not([hidden])) {
+  padding:clamp(10px,2.5vw,26px);
+  background:radial-gradient(ellipse at 47% -5%,#413354 0%,#211a34 48%,#120f21 85%);
+}
+.maze-game {
+  --game-accent:#f0ca88;
+  --game-panel:#352a46;
+  --game-line:#7860878c;
+  width:min(100%, 830px);
+  padding:clamp(12px, 3vw, 22px);
+  border:1px solid var(--game-line);
+  border-radius:23px;
+  background:linear-gradient(148deg,#382d49,#21192f 54%,#1b162b);
+  box-shadow:0 30px 85px #0a071b9a,inset 0 1px #e7c4ff17;
+}
+.maze-header {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;
+  gap:8px;
+  margin-bottom:12px;
+}
+.maze-header h1 { margin:0; color:#ffe1ae; font-size:clamp(23px,4.5vw,34px); }
+.maze-header p, .maze-game small { color:#cbb8d7; font-size:12px; }
+.maze-header p { margin:3px 0 0; }
+.maze-usage { margin:0 0 12px; padding:8px 10px; border-block:1px solid var(--game-line); color:#decbe6; font-size:12px; }
+.maze-return { flex:none; color:#ead6f3; text-decoration:none; }
+.maze-intro { padding:14px 0 4px; border-top:1px solid var(--line); }
+.maze-intro p { margin:0 0 13px; color:#decce6; line-height:1.6; }
+.maze-play { display:grid; grid-template-columns:minmax(0,1fr) minmax(160px,192px); gap:14px; }
+.maze-field { min-width:0; }
+.maze-stats { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 12px; margin-bottom:8px; color:#d7c4e4; font-size:13px; }
+.maze-stats strong { color:#ffdda6; }
+.maze-stage {
+  position:relative;
+  padding:5px;
+  border:1px solid #ac8fc682;
+  border-radius:14px;
+  background:linear-gradient(135deg,#a686a581,#352e50 64%,#7e638d82);
+  box-shadow:0 7px 26px #100a24b3,inset 0 1px #e2c9ff5c;
+}
+.maze-board {
+  display:block; aspect-ratio:1; width:100%; border:1px solid #a181ba73; border-radius:9px;
+  background:#171529; touch-action:none;
+}
+.maze-sidebar { display:grid; gap:12px; align-content:start; padding-top:25px; }
+.maze-map-panel {
+  min-width:0;
+  display:grid;
+  gap:7px;
+  padding:9px;
+  border:1px solid var(--game-line);
+  border-radius:11px;
+  background:linear-gradient(155deg,#2c2340,#1c172e);
+  font-size:13px;
+}
+.maze-zones { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
+.maze-zones span { padding:7px 4px; border:1px solid #ffffff1d; border-radius:6px; color:#c8b7d7; text-align:center; }
+.maze-zones span[aria-current=true] { background:#24615b; color:#e2fcf5; border-color:#88d8c9; box-shadow:inset 0 0 12px #9ae8d02e; }
+.maze-controls { display:grid; justify-items:center; gap:7px; align-content:center; text-align:center; }
+.maze-pad { display:grid; grid-template-columns:repeat(3,clamp(43px,12vw,52px)); grid-template-rows:repeat(2,clamp(43px,12vw,52px)); gap:4px; }
+.maze-pad button {
+  border:1px solid #c0a3d175;
+  border-radius:9px;
+  background:linear-gradient(150deg,#624c76,#3b2c56);
+  box-shadow:0 3px #1c152f,inset 0 1px #e2c4ff31;
+  color:#ffe3b2;
+  font-size:20px;
+  touch-action:none;
+  user-select:none;
+}
+.maze-pad button[data-maze-direction=N] { grid-column:2; }
+.maze-pad button[data-maze-direction=W] { grid-column:1; grid-row:2; }
+.maze-pad button[data-maze-direction=S] { grid-column:2; grid-row:2; }
+.maze-pad button[data-maze-direction=E] { grid-column:3; grid-row:2; }
+.maze-pad button:is(:active, [data-held]) { color:#2e1c2c; background:#ffe0a9; }
+.maze-pad button[data-held] { transform:translateY(2px); box-shadow:0 1px #1c152f; }
+.maze-pad button[data-blocked] { border-color:#ffc0bb; background:#7b4b65; color:#fff1ea; }
+.maze-pad button:focus-visible { outline:2px solid #fff0b7; outline-offset:2px; }
+.maze-footer { grid-column:1/-1; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
+.maze-footer p { margin:0; color:#ffdfac; }
+.maze-footer p:empty { display:none; }
+.maze-actions { display:flex; gap:7px; }
+
+@media (max-width:620px) {
+  .maze-play { grid-template-columns:1fr; gap:10px; }
+  .maze-sidebar { grid-template-columns:minmax(0,1fr) auto; gap:8px; padding-top:0; }
+  .maze-map-panel { grid-template-columns:1fr; padding:6px; gap:3px; }
+}

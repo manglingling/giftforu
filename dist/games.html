@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#18112d">
+  <title>小游戏 · 星轨集市</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="./ui.css">
+  <link rel="stylesheet" href="./maze-play.css">
+  <link rel="stylesheet" href="./market-games.css">
+</head>
+<body class="games-page">
+  <main class="games-shell">
+    <section class="games-card" aria-labelledby="games-title" data-games-placeholder>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7.5 6h9a4 4 0 0 1 3.9 3.2l1.3 6a2.7 2.7 0 0 1-4.6 2.4l-2.4-2.2H9.3l-2.4 2.2a2.7 2.7 0 0 1-4.6-2.4l1.3-6A4 4 0 0 1 7.5 6Z"/><path d="M6.4 10.5h4m-2-2v4m7.3-1.7h.01m2.4 1.7h.01"/></svg>
+      <h1 id="games-title">小游戏</h1>
+      <p class="games-status" role="status">正在查看小游戏状态…</p>
+      <p class="games-description" hidden>小游戏上线后，可在这里玩游戏赚星砂。</p>
+      <a class="confirm games-return" href="./" data-games-return hidden>返回集市</a>
+    </section>
+    <section class="game-catalog" aria-labelledby="game-catalog-title" data-game-catalog hidden>
+      <header class="game-catalog-head">
+        <div><h1 id="game-catalog-title">选择小游戏</h1><p>每日次数按北京时间更新</p></div>
+        <a class="secondary games-return" href="./" data-games-return hidden>返回集市</a>
+      </header>
+      <p class="game-catalog-notice" role="status" data-catalog-notice hidden></p>
+      <ul class="game-catalog-grid" data-catalog-grid aria-label="可玩的小游戏"></ul>
+    </section>
+    <section class="maze-game" data-maze-game aria-labelledby="maze-title" hidden>
+      <header class="maze-header">
+        <span class="market-game-icon maze-emblem" aria-hidden="true">✧</span>
+        <div><h1 id="maze-title">星砂迷宫</h1><p>穿过迷宫，找到金色出口</p>
+          <p class="preview-difficulty" data-preview-difficulty hidden></p></div>
+        <nav class="game-nav" aria-label="小游戏导航">
+          <a class="secondary maze-return" href="./games.html" data-games-list hidden>游戏列表</a>
+          <a class="secondary maze-return" href="./" data-games-return hidden>返回集市</a>
+        </nav>
+      </header>
+      <p class="maze-usage" data-maze-usage hidden></p>
+      <div class="maze-intro" data-maze-intro>
+        <p data-maze-intro-text role="status">正在读取迷宫…</p>
+        <button class="confirm" type="button" data-maze-start hidden>开始迷宫</button>
+      </div>
+      <div class="maze-play" data-maze-play hidden>
+        <div class="maze-field">
+          <div class="maze-stats"><span data-maze-reward-stat>通关奖励 <strong data-maze-reward></strong></span><span>步数 <strong data-maze-steps>0</strong></span></div>
+          <div class="maze-stage"><canvas class="maze-board" data-maze-board aria-label="迷宫。滑动、方向键或屏幕方向按钮均可移动"></canvas></div>
+        </div>
+        <aside class="maze-sidebar">
+          <div class="maze-map-panel"><strong data-maze-region aria-live="polite">所在区域</strong>
+            <div class="maze-zones" aria-label="区域方位">
+              <span data-maze-zone="0">西北</span><span data-maze-zone="1">东北</span>
+              <span data-maze-zone="2">西南</span><span data-maze-zone="3">东南</span>
+            </div>
+            <small>青色边口可跨区</small></div>
+          <div class="maze-controls">
+            <div class="maze-pad" aria-label="移动方向">
+              <button type="button" data-maze-direction="N" aria-label="向上">↑</button>
+              <button type="button" data-maze-direction="W" aria-label="向左">←</button>
+              <button type="button" data-maze-direction="S" aria-label="向下">↓</button>
+              <button type="button" data-maze-direction="E" aria-label="向右">→</button>
+            </div>
+            <small>滑动棋盘或长按按钮<br>电脑可用方向键、WASD</small>
+          </div>
+        </aside>
+        <footer class="maze-footer game-result">
+          <p role="status" data-maze-feedback></p>
+          <div class="maze-actions"><button class="secondary" type="button" data-maze-new hidden>再玩一局</button>
+            <button class="confirm" type="button" data-maze-claim hidden>重新领取</button></div>
+        </footer>
+      </div>
+    </section>
+    <section class="market-game" data-market-game aria-labelledby="market-game-title" hidden>
+      <header class="market-game-head">
+        <span class="market-game-icon" data-arcade-icon aria-hidden="true"></span>
+        <div><h1 id="market-game-title" data-arcade-title></h1><p data-arcade-rules></p>
+          <p class="preview-difficulty" data-preview-difficulty hidden></p></div>
+        <nav class="game-nav" aria-label="小游戏导航">
+          <a class="secondary games-return" href="./games.html" data-games-list hidden>游戏列表</a>
+          <a class="secondary games-return" href="./" data-games-return hidden>返回集市</a>
+        </nav>
+      </header>
+      <div class="market-game-score">
+        <span data-arcade-reward></span><span data-arcade-usage></span>
+      </div>
+      <div class="market-game-intro" data-arcade-intro>
+        <button type="button" class="confirm" data-arcade-start hidden>开始游戏</button>
+      </div>
+      <div data-arcade-play hidden>
+        <div class="market-game-board" data-arcade-board></div>
+      </div>
+      <footer class="market-game-footer game-result">
+        <p role="status" data-arcade-message></p>
+        <div class="arcade-inline">
+          <button type="button" class="secondary" data-arcade-reset hidden>重置本局</button>
+          <button type="button" class="confirm" data-arcade-next hidden>再玩一局</button>
+          <button type="button" class="confirm" data-arcade-claim hidden>重试结算</button>
+        </div>
+      </footer>
+    </section>
+  </main>
+  <script type="module" src="./games.js"></script>
+</body>
+</html>

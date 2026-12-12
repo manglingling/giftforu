@@ -1,0 +1,683 @@
+{
+  "home": [
+    "首页和棋盘",
+    {
+      "siteDescription": [
+        "网页描述",
+        "在云海浮岛上掷骰，沿星轨棋盘探索宝藏。"
+      ],
+      "pageTitle": [
+        "浏览器标题",
+        "{market} · {mark}"
+      ],
+      "boardLabel": [
+        "棋盘辅助标签",
+        "可拖动旋转的立体抽卡棋盘"
+      ],
+      "loading": [
+        "加载场景提示",
+        "正在点亮星轨…"
+      ],
+      "flatBoard": [
+        "平面棋盘提示",
+        "当前浏览器已切换至平面棋盘"
+      ],
+      "marketSwitch": [
+        "切换集市标签",
+        "切换集市"
+      ],
+      "journey": [
+        "旅程进度标题",
+        "旅程进度"
+      ],
+      "total": [
+        "累计次数",
+        "累计 {count} 次"
+      ],
+      "pityBadge": [
+        "保底显示",
+        "{grade} 级保底"
+      ],
+      "pityProgress": [
+        "保底进度标签",
+        "保底进度"
+      ],
+      "pityCount": [
+        "保底计数格式",
+        "{count} / {limit}"
+      ],
+      "overview": [
+        "全景按钮",
+        "全景"
+      ],
+      "closeup": [
+        "近景按钮",
+        "近景"
+      ],
+      "detail": [
+        "特写按钮",
+        "特写"
+      ],
+      "cameraTitle": [
+        "视角切换提示",
+        "切换到{next}"
+      ],
+      "cameraLabel": [
+        "视角辅助标签",
+        "当前{current}，切换到{next}"
+      ],
+      "drag": [
+        "拖动操作提示",
+        "拖动旋转"
+      ],
+      "wheel": [
+        "滚轮操作提示",
+        "滚轮缩放"
+      ],
+      "touch": [
+        "触屏操作提示",
+        "双指缩放"
+      ],
+      "tools": [
+        "快捷工具标签",
+        "集市工具"
+      ],
+      "poolButton": [
+        "奖池按钮",
+        "奖池"
+      ],
+      "historyButton": [
+        "记录按钮",
+        "记录"
+      ],
+      "gamesButton": ["小游戏入口", "小游戏"],
+      "sound": [
+        "音效按钮",
+        "音效"
+      ],
+      "rollGroup": [
+        "掷骰按钮组标签",
+        "掷骰"
+      ],
+      "rollOne": [
+        "单掷按钮",
+        "掷骰 {count} 次"
+      ],
+      "rollTen": [
+        "十连按钮",
+        "掷骰 {count} 次"
+      ],
+      "rollCost": [
+        "消耗显示格式",
+        "{cost}"
+      ],
+      "close": [
+        "关闭按钮",
+        "关闭"
+      ],
+      "blankBalance": [
+        "游客余额占位",
+        "—"
+      ]
+    }
+  ],
+  "markets": [
+    "集市名称与标识",
+    {
+      "astralName": [
+        "星轨集市名称",
+        "星轨集市"
+      ],
+      "astralMark": [
+        "星轨集市副标题",
+        "ASTRAL BAZAAR"
+      ],
+      "kitchenName": [
+        "热锅集市名称",
+        "热锅集市"
+      ],
+      "kitchenMark": [
+        "热锅集市副标题",
+        "SIZZLE KITCHEN"
+      ],
+      "groveName": [
+        "天空岛名称",
+        "翡翠天空岛"
+      ],
+      "groveMark": [
+        "天空岛副标题",
+        "EMERALD GROVE"
+      ],
+      "candyName": [
+        "棉糖集市名称",
+        "棉糖集市"
+      ],
+      "candyMark": [
+        "棉糖集市副标题",
+        "SUGARCLOUD BAZAAR"
+      ],
+      "scrapName": [
+        "爱心回收场名称",
+        "爱心回收场"
+      ],
+      "scrapMark": [
+        "爱心回收场副标题",
+        "SCRAPYARD BAZAAR"
+      ]
+    }
+  ],
+  "scrapScene": [
+    "爱心回收场场景文案",
+    {
+      "donationAction": [
+        "捐款箱辅助标签",
+        "爱心捐款箱"
+      ],
+      "donationSign": [
+        "捐款箱正面标牌",
+        "爱心捐款"
+      ],
+      "scrapSortSign": [
+        "分拣棚标牌",
+        "废品分拣"
+      ],
+      "scrapRecycleSign": [
+        "回收箱标牌",
+        "回收"
+      ]
+    }
+  ],
+  "identity": [
+    "身份与钱包",
+    {
+      "chooseIdentity": [
+        "身份弹窗标题",
+        "选择身份"
+      ],
+      "guest": [
+        "游客选项",
+        "游客"
+      ],
+      "guestHint": [
+        "游客说明",
+        "浏览集市和奖池"
+      ],
+      "hero": [
+        "主角选项",
+        "主角"
+      ],
+      "heroHint": [
+        "主角说明",
+        "登录后掷骰和领取礼物"
+      ],
+      "loginTitle": [
+        "登录弹窗标题",
+        "主角登录"
+      ],
+      "username": [
+        "账号标签",
+        "账号"
+      ],
+      "password": [
+        "密码标签",
+        "密码"
+      ],
+      "login": [
+        "登录按钮",
+        "登录"
+      ],
+      "cancel": [
+        "取消按钮",
+        "取消"
+      ],
+      "back": [
+        "返回按钮",
+        "返回"
+      ],
+      "walletLabel": [
+        "钱包辅助标签",
+        "星砂、金币与玩家身份"
+      ],
+      "walletTitle": [
+        "钱包标题",
+        "我的钱包"
+      ],
+      "walletBalance": [
+        "钱包内余额格式",
+        "星砂 {stars} · 金币 {gold}"
+      ],
+      "logout": [
+        "退出登录按钮",
+        "退出登录"
+      ]
+    }
+  ],
+  "rules": [
+    "规则与奖池",
+    {
+      "settingsTitle": ["设置入口与标题", "设置"],
+      "rulesTitle": [
+        "玩法说明标题和按钮",
+        "玩法说明"
+      ],
+      "rulesDraw": [
+        "单次掷骰与保底说明",
+        "每掷消耗 {cost} 星砂，角色抵达后抽取礼物。连续 {limit} 掷内至少获得一件 {grade} 级或更高级礼物，获得后重置保底进度。"
+      ],
+      "rulesBatch": [
+        "十连及回收说明",
+        "十连逐次掷骰，九宫格开奖后单独揭晓最高等级的奖励。奖励存入背包，可申请发货或按奖品对应的金额回收。"
+      ],
+      "rulesCamera": [
+        "操作说明",
+        "拖动旋转棋盘，使用滚轮或双指缩放。右侧按钮循环切换全景、近景和特写。"
+      ],
+      "poolPityTitle": ["奖池保底卡片标题", "{grade} 级保底"],
+      "poolFilter": ["奖池等级筛选辅助标签", "按奖品等级筛选"],
+      "prizeRequestsOpen": ["奖品申请入口与标题", "申请增加奖品"],
+      "prizeRequestsIntro": ["奖品申请说明", "向管理员建议在{market}加入新奖品。这里会显示审批结果，奖池由管理员另行维护。"],
+      "prizeRequestName": ["申请奖品名称输入框", "想加入的奖品"],
+      "prizeRequestDescription": ["申请奖品说明输入框", "补充说明（选填）"],
+      "prizeRequestSubmit": ["提交奖品申请按钮", "提交申请"],
+      "prizeRequestBack": ["申请页返回按钮", "返回奖池"],
+      "prizeRequestHistory": ["奖品申请记录标题", "我的申请"],
+      "prizeRequestRefresh": ["刷新申请结果按钮", "刷新结果"],
+      "prizeRequestLoading": ["申请记录加载提示", "正在读取申请记录…"],
+      "prizeRequestEmpty": ["申请记录空状态", "还没有提交过奖品申请。"],
+      "prizeRequestPending": ["申请待审批状态", "待审批"],
+      "prizeRequestApproved": ["申请批准状态", "已批准"],
+      "prizeRequestRejected": ["申请驳回状态", "已驳回"],
+      "prizeRequestReply": ["审批回复标签", "管理员回复"],
+      "prizeRequestSubmitted": ["申请提交成功提示", "申请已提交。"],
+      "allGrades": ["奖池全部等级按钮", "全部"],
+      "collectionSearch": ["奖品搜索框", "搜索奖品"],
+      "collectionCount": ["搜索结果数量", "显示 {count} 件"],
+      "poolNoMatches": ["奖池无匹配结果", "没有符合条件的奖品。"],
+      "poolTitle": [
+        "奖池弹窗标题",
+        "本期奖池"
+      ],
+      "poolLoading": [
+        "奖池加载提示",
+        "正在读取奖池…"
+      ],
+      "poolEmpty": [
+        "奖池空状态",
+        "当前奖池暂无可抽取礼物。"
+      ],
+      "poolGuarantee": [
+        "奖池保底与当前进度",
+        "{grade} 级保底 · 每 {limit} 掷内至少获得一件该等级或更高级礼物。当前进度 {count} / {limit}。"
+      ]
+    }
+  ],
+  "reward": [
+    "掷骰与开奖",
+    {
+      "gradeB": [
+        "B 级显示名",
+        "B"
+      ],
+      "gradeA": [
+        "A 级显示名",
+        "A"
+      ],
+      "gradeS": [
+        "S 级显示名",
+        "S"
+      ],
+      "gradeLabel": [
+        "等级显示格式",
+        "{grade} 级"
+      ],
+      "poolGrade": [
+        "等级奖池标题",
+        "{grade} 级奖池"
+      ],
+      "turnNumber": [
+        "十连序号",
+        "第 {index} / {total} 掷 · "
+      ],
+      "rolling": [
+        "掷骰中提示",
+        "掷骰中…"
+      ],
+      "dieResult": [
+        "点数提示",
+        "掷出 {die} 点"
+      ],
+      "spotlight": [
+        "最高等级标题",
+        "最高等级奖励"
+      ],
+      "reelSpinning": [
+        "抽取动画提示",
+        "正在抽取 {grade} 级奖励…"
+      ],
+      "reelWinner": [
+        "开奖结果显示",
+        "{grade} 级 · {name}"
+      ],
+      "batchTitle": [
+        "九宫格标题",
+        "九宫格开奖"
+      ],
+      "batchSpinning": [
+        "九宫格动画提示",
+        "正在揭晓九份奖励…"
+      ],
+      "batchCompleted": [
+        "九宫格完成提示",
+        "九宫格已揭晓，接下来公布最高等级奖励"
+      ],
+      "drawFailed": [
+        "开奖失败标题",
+        "暂未开奖"
+      ],
+      "individualReward": [
+        "单次奖励标题",
+        "本次奖励"
+      ],
+      "tenRewards": [
+        "十连奖励标题",
+        "十连奖励"
+      ],
+      "accept": [
+        "领取奖励按钮",
+        "收下奖励"
+      ],
+      "gradeC": [
+        "C 级显示名",
+        "C"
+      ]
+    }
+  ],
+  "records": [
+    "背包、兑换与发货",
+    {
+      "recordsTitle": [
+        "记录标题",
+        "礼物记录"
+      ],
+      "recordsNav": [
+        "记录分类辅助标签",
+        "礼物记录分类"
+      ],
+      "held": [
+        "背包分类",
+        "背包"
+      ],
+      "exchange": [
+        "兑换按钮与分类",
+        "兑换"
+      ],
+      "recycled": [
+        "回收记录分类",
+        "已回收"
+      ],
+      "shipped": [
+        "发货记录分类",
+        "已发货"
+      ],
+      "itemSubtitle": [
+        "背包物品副标题",
+        "{market} · {grade} 级"
+      ],
+      "exchanged": [
+        "已兑换标记",
+        "已兑换"
+      ],
+      "recordWalletTitle": ["记录页余额卡片标题", "我的余额"],
+      "recordMarketFilter": ["记录页集市筛选辅助标签", "按集市筛选"],
+      "recordAllMarkets": ["记录页全部集市选项", "全部集市"],
+      "recordStock": ["兑换奖品库存", "库存 {stock} 件"],
+      "recordDate": ["奖品记录日期", "{date}"],
+      "recordNoMatches": ["记录页无匹配结果", "没有符合条件的记录。"],
+      "recordBalance": [
+        "记录页余额格式",
+        "{stars} 星砂 · {gold} 金币"
+      ],
+      "exchangeCost": [
+        "兑换价格格式",
+        "{stars} 星砂 + {gold} 金币"
+      ],
+      "recycle": [
+        "回收按钮",
+        "回收"
+      ],
+      "ship": [
+        "申请发货标题与按钮",
+        "申请发货"
+      ],
+      "pending": [
+        "等待发货标记",
+        "等待发货"
+      ],
+      "cancelShip": [
+        "取消发货按钮",
+        "取消申请"
+      ],
+      "recycleValue": [
+        "已回收收益提示",
+        "已获得 100 星砂 + 60 金币"
+      ],
+      "customRecycleValue": [
+        "自定义回收收益提示",
+        "已获得 {stars} 星砂 + {gold} 金币"
+      ],
+      "exchangeRecycleValue": [
+        "兑换奖品的实际回收收益",
+        "已返还 {stars} 星砂 + {gold} 金币"
+      ],
+      "tracking": [
+        "物流显示格式",
+        "{carrier} · {tracking}"
+      ],
+      "emptyHeld": [
+        "背包空状态",
+        "你收到的礼物会放在这里。"
+      ],
+      "emptyExchange": [
+        "兑换空状态",
+        "当前没有可兑换的在库礼物。"
+      ],
+      "emptyRecycled": [
+        "回收空状态",
+        "还没有回收过礼物。"
+      ],
+      "emptyShipped": [
+        "发货空状态",
+        "发货后可在这里查看快递信息。"
+      ],
+      "recipient": [
+        "收件人标签",
+        "收件人"
+      ],
+      "phone": [
+        "电话标签",
+        "联系电话"
+      ],
+      "address": [
+        "收件地址标签",
+        "收件地址"
+      ],
+      "recycleExplain": [
+        "回收说明",
+        "回收后会获得 100 星砂和 60 金币。"
+      ],
+      "customRecycleExplain": [
+        "自定义回收说明",
+        "回收后会获得 {stars} 星砂和 {gold} 金币。"
+      ],
+      "exchangeRecycleExplain": [
+        "兑换奖品的回收说明",
+        "回收将返还 {stars} 星砂和 {gold} 金币。"
+      ],
+      "recycleTitle": [
+        "回收弹窗标题",
+        "回收礼物"
+      ],
+      "backToBag": [
+        "返回背包按钮",
+        "返回背包"
+      ],
+      "submitShip": [
+        "提交发货申请按钮",
+        "提交发货申请"
+      ],
+      "confirmRecycle": [
+        "确认回收按钮",
+        "确认回收"
+      ],
+      "successShip": [
+        "成功申请发货提示",
+        "已提交发货申请。"
+      ],
+      "successRecycle": [
+        "回收成功提示",
+        "回收成功，星砂和金币已入账。"
+      ],
+      "successExchange": [
+        "兑换成功提示",
+        "兑换成功，可在背包申请发货。"
+      ],
+      "successCancel": [
+        "取消发货成功提示",
+        "已取消发货申请。"
+      ],
+      "batchMode": [
+        "批量管理按钮",
+        "批量管理"
+      ],
+      "batchDone": [
+        "退出批量模式",
+        "退出批量"
+      ],
+      "batchSelected": [
+        "批量选中数量",
+        "已选 {count} 件"
+      ],
+      "selectAll": [
+        "全选按钮",
+        "全选"
+      ],
+      "clearSelection": [
+        "清除已选",
+        "取消全选"
+      ],
+      "selectGift": [
+        "奖品勾选说明",
+        "选择 {name}"
+      ],
+      "batchRecycle": [
+        "批量回收按钮",
+        "批量回收"
+      ],
+      "batchShip": [
+        "批量申请发货按钮",
+        "批量发货"
+      ],
+      "batchCancel": [
+        "批量撤回发货申请",
+        "批量取消申请"
+      ],
+      "batchExchange": [
+        "批量兑换按钮",
+        "批量兑换"
+      ],
+      "batchRecycleValue": [
+        "批量回收收益",
+        "所选 {count} 件礼物将返还 {stars} 星砂和 {gold} 金币。"
+      ],
+      "batchShippingNote": [
+        "批量发货说明",
+        "所选 {count} 件礼物将使用同一收件地址。"
+      ]
+    }
+  ],
+  "messages": [
+    "玩家系统提示",
+    {
+      "errLogin": [
+        "账号密码错误",
+        "账号或密码不正确"
+      ],
+      "errLoginRate": [
+        "登录过于频繁",
+        "登录尝试过多，请稍后重试"
+      ],
+      "errNeedLogin": [
+        "登录过期",
+        "请用主角账号登录"
+      ],
+      "errFunds": [
+        "掷骰余额不足",
+        "星砂不足"
+      ],
+      "errPoolStock": [
+        "奖池缺货",
+        "{grade} 级保底奖池暂时缺货，这轮未扣除星砂。"
+      ],
+      "errGiftStock": [
+        "礼物库存不足",
+        "这件礼物库存不足"
+      ],
+      "errNoExchange": [
+        "兑换不可用",
+        "此礼物暂不可兑换"
+      ],
+      "errExchangeChanged": [
+        "兑换价格已变更",
+        "兑换价格已更新，请确认新价格后再兑换。"
+      ],
+      "errDrawPriceChanged": [
+        "抽奖费用已变更",
+        "抽奖费用已更新，请查看新价格后再掷骰。本次未扣除星砂。"
+      ],
+      "errRecycleChanged": [
+        "回收价格已变更",
+        "回收价格已更新，请确认新金额后再回收。"
+      ],
+      "errExchangeFunds": [
+        "兑换余额不足",
+        "星砂或金币余额不足"
+      ],
+      "errMissingItem": [
+        "礼物不存在",
+        "找不到这件礼物"
+      ],
+      "errChanged": [
+        "礼物状态已变更",
+        "这件礼物的状态已变更，请刷新记录"
+      ],
+      "errNetwork": [
+        "网络无法连接",
+        "无法连接集市服务器，请稍后重试。"
+      ],
+      "errServer": [
+        "服务器暂不可用",
+        "集市服务暂不可用，请稍后重试。"
+      ],
+      "errRequest": [
+        "请求失败",
+        "请求未完成，请重试。"
+      ],
+      "errNoDraw": [
+        "普通奖池缺货提示",
+        "当前奖池暂无可抽取礼物，这轮未扣除星砂。"
+      ],
+      "errBoardChanged": [
+        "棋盘被重置或位置更新",
+        "棋盘位置已更新，请稍后继续。"
+      ],
+      "errMotionPending": [
+        "已有进行中的移动",
+        "上一轮棋盘移动尚未完成，请稍候。"
+      ],
+      "errBatch": [
+        "批量选择无效",
+        "请检查选中的礼物。"
+      ]
+    }
+  ]
+}

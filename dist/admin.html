@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>集市送礼后台</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="./ui.css">
+  <link rel="stylesheet" href="./admin-history.css">
+  <link rel="stylesheet" href="./admin-games.css">
+  <link rel="stylesheet" href="./admin-activity.css">
+</head>
+<body class="admin-page">
+  <main class="admin-shell">
+    <header class="admin-header">
+      <div><p class="wordmark">BAZAAR · GIFTS</p><h1>集市送礼后台</h1><p id="admin-tenant" class="admin-tenant" hidden></p></div>
+      <a id="admin-player-link" class="admin-player-link" href="./" target="_blank" rel="noopener">打开玩家页面 ↗</a>
+    </header>
+    <form id="admin-login" class="gift-form admin-card" method="post" hidden>
+      <h2>管理员登录</h2>
+      <label>管理员账号<input name="username" autocomplete="username" required></label>
+      <label>密码<input type="password" name="password" autocomplete="current-password" required></label>
+      <button class="confirm" type="submit">登录后台</button>
+    </form>
+    <p id="admin-note" class="form-note" role="status"></p>
+    <div id="admin-workspace" hidden>
+      <nav id="admin-nav" class="record-tabs" aria-label="后台管理">
+        <button type="button" data-page="gifts" aria-pressed="true">奖品管理</button>
+        <button type="button" data-page="itemHistory">主角奖品记录</button>
+        <button type="button" data-page="activity">主角活动</button>
+        <button type="button" data-page="prizeRequests">奖品申请</button>
+        <button type="button" data-page="exchange">兑换管理</button>
+        <button type="button" data-page="copy">页面文案</button>
+        <button type="button" data-page="pity">集市规则</button>
+        <button type="button" data-page="games">小游戏管理</button>
+        <button type="button" data-page="shipping">发货管理</button>
+        <button type="button" data-page="links">访问链接</button>
+        <button type="button" data-page="account">账号与余额</button>
+        <button type="button" data-logout>退出</button>
+      </nav>
+      <section id="admin-content"></section>
+    </div>
+  </main>
+  <script type="module" src="./admin.js"></script>
+</body>
+</html>
