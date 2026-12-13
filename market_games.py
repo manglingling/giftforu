@@ -1,4 +1,4 @@
-"""Generate and validate the five market games."""
+"""Generate and validate market games."""
 
 from random import Random
 from secrets import randbits
@@ -24,6 +24,9 @@ MARKET_DIFFICULTY = {
     },
     'sort': {
         'material_count': {'label': '回收物类别数', 'default': 5, 'min': 3, 'max': 7},
+    },
+    'skies': {
+        'pace': {'label': '起步间隔（毫秒）', 'default': 680, 'min': 450, 'max': 950},
     },
 }
 
@@ -278,12 +281,55 @@ def sort_solved(layout, answer):
     return sorted_bins(bins, capacity)
 
 
+def skies_board(rng, pace):
+    # One token per lane: key, star, barrier, gap. Leave a landing after each hazard.
+    rows = []
+    for index in range(1, 1201):
+        row = ['.', '.', '.']
+        if index % 2 == 0 and index >= 6:
+            if index == 8 or (index > 12 and rng.random() < .17):
+                rows.append('---')
+                continue
+            row[rng.randrange(3)] = 'X'
+            if index > 20 and rng.random() < .32:
+                row[rng.choice([0, 2])] = 'X'
+        if index % 3 == 1 or index == 2:
+            row[rng.choice([i for i, tile in enumerate(row) if tile == '.'])] = '*'
+        rows.append(''.join(row))
+    return {'rows': rows, 'pace': pace}
+
+
+def skies_score(layout, trace):
+    """Replay sampled lane/jump inputs up to the first collision or the finish."""
+    rows = layout['rows']
+    if not isinstance(trace, list) or not 1 <= len(trace) <= len(rows):
+        return None
+    score, airborne = 0, False
+    for index, action in enumerate(trace):
+        if type(action) is not int or not 0 <= action < 6:
+            return None
+        jump = action >= 3
+        if airborne and jump:
+            return None
+        airborne = jump
+        tile = rows[index][action % 3]
+        if tile in 'X-' and not jump:
+            return score if index == len(trace) - 1 else None
+        score += 5 if tile == '*' else 1
+    return score if len(trace) == len(rows) else None
+
+
+def skies_solved(layout, trace):
+    return skies_score(layout, trace) is not None
+
+
 MARKET_GAMES = {
     'rails': (rails_board, rails_solved),
     'kitchen': (kitchen_board, kitchen_solved),
     'echo': (echo_board, echo_solved),
     'candy': (candy_board, candy_solved),
     'sort': (sort_board, sort_solved),
+    'skies': (skies_board, skies_solved),
 }
 
 

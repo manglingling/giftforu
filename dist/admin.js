@@ -306,7 +306,7 @@ function gameRuleCard(rule,index,total) {
     <legend>${t(title)}</legend>
     <div class="admin-game-rule-fields">
       <label class="admin-game-toggle"><input type="checkbox" data-rule-enabled ${rule.enabled?'checked':''}>允许游玩</label>
-      ${input('reward_'+game,'星砂奖励',reward)}
+      ${game==='skies'?`<span>只奖励破纪录的分数差<br>历史最高 ${historyNumber.format(rule.round?.best_score??0)} 分</span>`:input('reward_'+game,'星砂奖励',reward)}
       ${input('limit_'+game,'每日次数',limit,{max:10000})}
       <small>今日开局 ${historyNumber.format(rule.started_today??rule.used??0)} 局 · 计次 ${historyNumber.format(rule.used??0)} 局
         · 通关 ${historyNumber.format(rule.finished_today??rule.done??0)} 局${rule.active?' · 进行中':''}</small>
@@ -996,7 +996,7 @@ work.addEventListener('submit',async event=>{
       game_rules:Array.from(form.querySelectorAll('[data-game-rule]'),row=>{
         const game=row.dataset.gameRule;
         return {game,enabled:Number(row.querySelector('[data-rule-enabled]').checked),
-          reward:Number(body['reward_'+game]),daily_limit:Number(body['limit_'+game]),difficulty:gameDifficultyDraft(row)};
+          reward:game==='skies'?0:Number(body['reward_'+game]),daily_limit:Number(body['limit_'+game]),difficulty:gameDifficultyDraft(row)};
       }),
     };
   }

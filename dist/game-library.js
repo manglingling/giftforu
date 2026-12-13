@@ -5,6 +5,7 @@ export const gameLibrary={
   echo:{name:'云岛回声',icon:'♫',rules:'记住风铃播放的顺序，再按相同顺序敲响它们。'},
   candy:{name:'棉糖装盒',icon:'✿',rules:'旋转棉糖块，按中心摆进盒子，填满所有空位。'},
   sort:{name:'爱心分拣',icon:'♥',rules:'将同类回收物归入同一桶。每次可以搬走桶顶一组相同物品。'},
+  skies:{name:'星键飞跃',icon:'✦',rules:'左右换道收集金星，跳过断层和红色路障。'},
 };
 
 export const hasGame=kind=>Object.hasOwn(gameLibrary,kind);

@@ -21,14 +21,14 @@ import time
 import webbrowser
 
 from maze_game import DEFAULT_REGION_SIZE, MAX_REGION_SIZE, MIN_REGION_SIZE, generate_maze, valid_solution
-from market_games import MARKET_DIFFICULTY, MARKET_GAMES, generate_market_game, valid_market_solution
+from market_games import MARKET_DIFFICULTY, MARKET_GAMES, generate_market_game, skies_score, valid_market_solution
 
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / 'dist'
 PRICE = 160
 MAZE_REWARD = 100
-GAME_REWARDS = {'maze': MAZE_REWARD, 'rails': 45, 'kitchen': 25, 'echo': 35, 'candy': 60, 'sort': 50}
+GAME_REWARDS = {'maze': MAZE_REWARD, 'rails': 45, 'kitchen': 25, 'echo': 35, 'candy': 60, 'sort': 50, 'skies': 0}
 GAME_DIFFICULTY = {
     'maze': {'region_size': {'label': '区域边长（格）', 'default': DEFAULT_REGION_SIZE,
                              'min': MIN_REGION_SIZE, 'max': MAX_REGION_SIZE}},
@@ -372,6 +372,7 @@ class Bazaar(Store):
                 self.ensure_column(c, 'maze_runs', 'started_day', 'TEXT')
                 self.ensure_column(c, 'maze_runs', 'skipped', 'INTEGER NOT NULL DEFAULT 0 CHECK(skipped IN (0,1))')
                 self.ensure_column(c, 'game_rules', 'difficulty', "TEXT NOT NULL DEFAULT '{}'")
+                self.ensure_column(c, 'market_game_runs', 'best_score', 'INTEGER NOT NULL DEFAULT 0')
                 self.migrate_game_rules(c)
                 self.ensure_column(c, 'gifts', 'archived', 'INTEGER NOT NULL DEFAULT 0 CHECK(archived IN (0,1))')
                 if self.ensure_column(c, 'gifts', 'exchange_enabled', 'INTEGER NOT NULL DEFAULT 0 CHECK(exchange_enabled IN (0,1))'):
@@ -566,6 +567,11 @@ class Bazaar(Store):
     @staticmethod
     def migrate_game_rules(c):
         if c.execute('SELECT 1 FROM game_rules LIMIT 1').fetchone():
+            # Append only once. Preserve a closed library and the administrator's custom ordering.
+            c.execute('''INSERT OR IGNORE INTO game_rules(game,display_order,enabled,reward,daily_limit)
+                         SELECT 'skies',max(display_order)+1,
+                         max(enabled) AND (SELECT games_enabled FROM workspace_settings WHERE slot=1),0,0
+                         FROM game_rules''')
             return
         old = c.execute('SELECT game_type,market_game,maze_reward,maze_daily_limit FROM workspace_settings WHERE slot=1').fetchone()
         selected = old['market_game'] or old['game_type']
@@ -640,7 +646,7 @@ class Bazaar(Store):
         if not player:
             return [dict(rule) for rule in rules]
         starts = dict(c.execute('SELECT game,started FROM game_daily_usage WHERE player=? AND day=?', (player, day)))
-        states = {row['game']: dict(row) for row in c.execute('''SELECT game,id,completed,skipped,started_day,reward
+        states = {row['game']: dict(row) for row in c.execute('''SELECT game,id,completed,skipped,started_day,reward,best_score
                                                                 FROM market_game_runs WHERE player=?''', (player,))}
         states['maze'] = self.maze_status(c, player)
         catalog = []
@@ -702,7 +708,7 @@ class Bazaar(Store):
                 difficulty = self.difficulty_override(game, difficulty, entry.get('difficulty', {}))
                 if game == 'maze':
                     region_size = difficulty['region_size']
-                rules.append((index, number(entry, 'enabled', 0, 1), number(entry, 'reward'),
+                rules.append((index, number(entry, 'enabled', 0, 1), 0 if game == 'skies' else number(entry, 'reward'),
                               number(entry, 'daily_limit', 0, 10000),
                               '{}' if game == 'maze' else json.dumps(difficulty), game))
             c.executemany('''UPDATE game_rules SET display_order=?,enabled=?,reward=?,daily_limit=?,difficulty=?
@@ -721,7 +727,8 @@ class Bazaar(Store):
             if 'maze_daily_limit' in data:
                 limit = number(data, 'maze_daily_limit', 0, 10000)
             if {'game_type', 'maze_reward', 'maze_daily_limit'} & data.keys():
-                c.execute('UPDATE game_rules SET reward=?,daily_limit=? WHERE game=?', (reward, limit, kind))
+                c.execute('UPDATE game_rules SET reward=?,daily_limit=? WHERE game=?',
+                          (0 if kind == 'skies' else reward, limit, kind))
         selected = c.execute('''SELECT game,reward,daily_limit FROM game_rules WHERE enabled=1
                                 ORDER BY display_order LIMIT 1''').fetchone()
         kind = selected['game'] if selected else 'none'
@@ -881,12 +888,14 @@ class Bazaar(Store):
             row = c.execute('''SELECT id,layout,completed,0 AS reward,0 AS skipped,NULL AS started_day
                                FROM market_game_previews WHERE session=? AND game=?''', (owner, kind)).fetchone()
         else:
-            row = c.execute('''SELECT id,layout,completed,reward,skipped,started_day
+            row = c.execute('''SELECT id,layout,completed,reward,skipped,started_day,best_score
                                FROM market_game_runs WHERE player=? AND game=?''', (owner, kind)).fetchone()
         if not row:
             return None
         layout = json.loads(row['layout'])
         result = {**dict(row), 'layout': layout}
+        if kind == 'skies':
+            result['score'] = layout.pop('score', 0)
         if preview:
             result['preview_difficulty'] = layout.pop('preview_difficulty', self.default_difficulty(kind))
         return result
@@ -905,6 +914,8 @@ class Bazaar(Store):
         while current and current['layout'] == layout:
             layout = generate_market_game(kind, difficulty)
         round_id = secrets.token_hex(12)
+        if kind == 'skies':
+            layout['started_ms'] = int(time.time() * 1000)
         if preview:
             payload = json.dumps({**layout, 'preview_difficulty': difficulty}, separators=(',', ':'))
             c.execute('''INSERT INTO market_game_previews(session,game,id,layout)
@@ -926,6 +937,8 @@ class Bazaar(Store):
             raise Invalid('本局记录已变更。', 409, 'errGameReplaced')
         if current['skipped']:
             raise Invalid('管理员已结束本局。', 409, 'errGameSkipped')
+        if kind == 'skies':
+            return self.finish_skies(c, owner, current, data.get('solution'), preview)
         if not current['completed']:
             if not valid_market_solution(kind, current['layout'], data.get('solution')):
                 raise Invalid('这一局尚未达到通关条件。', 409, 'errGameSolution')
@@ -938,6 +951,38 @@ class Bazaar(Store):
                                      round_id=current['id'], stars=current['reward'])
         result = {'reward': current['reward']}
         if not preview:
+            result['stars'] = c.execute('SELECT stars FROM players WHERE id=?', (owner,)).fetchone()[0]
+        return result
+
+    def finish_skies(self, c, owner, current, trace, preview):
+        layout = current['layout']
+        if not current['completed']:
+            score = skies_score(layout, trace)
+            if score is None:
+                raise Invalid('飞跃记录不完整，请重新读取本局。', 409, 'errGameSolution')
+            duration = sum(max(310, layout['pace'] - 4 * i) for i in range(len(trace)))
+            if time.time() * 1000 - layout['started_ms'] + 150 < duration:
+                raise Invalid('本局尚未结束，请稍后重试结算。', 409, 'errGameTiming')
+            current['score'] = score
+            layout['score'] = score
+            if preview:
+                layout['preview_difficulty'] = current['preview_difficulty']
+                c.execute("""UPDATE market_game_previews SET completed=1,layout=?
+                             WHERE session=? AND game='skies' AND id=?""",
+                          (json.dumps(layout), owner, current['id']))
+            else:
+                reward = max(0, score - current['best_score'])
+                current['best_score'] += reward
+                current['reward'] = reward
+                c.execute("""UPDATE market_game_runs SET completed=1,layout=?,reward=?,best_score=?
+                             WHERE player=? AND game='skies' AND id=?""",
+                          (json.dumps(layout), reward, current['best_score'], owner, current['id']))
+                c.execute('UPDATE players SET stars=stars+? WHERE id=?', (reward, owner))
+                self.record_activity(c, owner, 'game_finish', game='skies', started_day=current['started_day'],
+                                     round_id=current['id'], stars=reward)
+        result = {'score': current['score'], 'reward': current['reward']}
+        if not preview:
+            result['best_score'] = current['best_score']
             result['stars'] = c.execute('SELECT stars FROM players WHERE id=?', (owner,)).fetchone()[0]
         return result
 

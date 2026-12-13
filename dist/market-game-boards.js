@@ -637,4 +637,6 @@ function sort(host,layout,restored,save,win,signal,preview) {
   if(draw()) queueMicrotask(()=>{if(!signal.aborted) win(moves);});
 }
 
-export const marketGameBoards={rails,kitchen,echo,candy,sort};
+import {skies} from './skies.js';
+
+export const marketGameBoards={rails,kitchen,echo,candy,sort,skies};

@@ -64,10 +64,13 @@ function renderCatalog(library,unavailable) {
     const quota=done===undefined?(limit?`每天最多 ${count.format(limit)} 局`:'每日不限次数')
       :limit?`今日完成 ${count.format(done)} / ${count.format(limit)} 局`:`今日完成 ${count.format(done)} 局`;
     const reward=active?round.reward:entry.reward;
+    const rewardText=kind==='skies'
+      ?`超越最高分赚星砂 · 纪录 ${count.format(round?.best_score??0)}`
+      :`${active?'本局奖励':'通关奖励'} ${count.format(reward)} 星砂`;
     const body=`<span class="catalog-art" aria-hidden="true"><i></i><i></i><i></i></span>
       <span class="catalog-icon" aria-hidden="true">${game.icon}</span>
       <h2>${game.name}</h2><p>${game.rules}</p>
-      <span class="catalog-reward">${active?'本局奖励':'通关奖励'} ${count.format(reward)} 星砂</span>
+      <span class="catalog-reward">${rewardText}</span>
       <small>${quota}</small>
       <span class="catalog-action">${exhausted?'✓ 今日已完成':active?'继续本局 →':'开始游戏 →'}</span>`;
     return exhausted

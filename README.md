@@ -13,7 +13,7 @@
 
 假如你想送朋友一顿火锅，可以在「热锅集市」里放入一张自制的双人火锅券，上传照片，把库存设为 1。朋友登录后掷骰子，角色沿棋盘前进，在落点对应的奖品等级中抽取礼物。抽到的券会进入背包，你可以在后台查看领取情况，和朋友约好哪天兑现。
 
-**GiftForU** is a self-hosted 3D gift board with five themed markets and six mini-games. Each organizer–player pair has its own prize pool, game settings and progress.
+**GiftForU** is a self-hosted 3D gift board with five themed markets and seven mini-games. Each organizer–player pair has its own prize pool, game settings and progress.
 
 <a id="quick-start"></a>
 ## 本地运行
@@ -88,7 +88,7 @@ python gifts_server.py --serve-web --port 8092
 
 小游戏入口默认关闭。在普通后台打开「小游戏管理」，将入口设为「开启」，勾选要开放的游戏并保存。每款游戏可单独设置通关星砂、每日次数、难度和显示顺序。管理员可以先试玩，保存后的难度从主角下一局生效。
 
-![六款小游戏的选择界面，展示各自的玩法、奖励与今日进度](docs/screenshots/games.jpg)
+![小游戏选择界面，展示各自的玩法、奖励与今日进度](docs/screenshots/games.jpg)
 
 | 游戏 | 玩法 |
 | --- | --- |
@@ -98,6 +98,9 @@ python gifts_server.py --serve-web --port 8092
 | 云岛回声 | 记住风铃声，按播放顺序敲响风铃 |
 | 棉糖装盒 | 旋转并摆放不同形状的棉糖块，填满盒子 |
 | 爱心分拣 | 移动桶顶的同类物品，让每个桶只保留一种物品 |
+| 星键飞跃 | 在悬浮键盘上左右换道，收集金星，跳过路障与断层 |
+
+「星键飞跃」用左右方向键或 A / D 换道，空格跳跃。手机可以左右滑动换道，点按跳跃。每通过一排得 1 分，收集金星额外得 4 分。本局星砂奖励为 `max(0, 本局分数 − 个人历史最高分)`，首次从 0 分起算。历史纪录跨天保留，管理员试玩独立计分。玩法灵感来自 [Keyboard Skies](https://github.com/kevintngo/keyboard-skies)。
 
 每日次数按北京时间的开局日期计算。跨零点完成的游戏计入前一天，次数上限填 `0` 表示不限。后台「主角活动」可按日期查看开局、通关、奖励和其他操作记录。
 

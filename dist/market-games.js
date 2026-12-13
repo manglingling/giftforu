@@ -15,7 +15,14 @@ export function createMarketGames(preview) {
   const endpoint=()=>preview?'admin/game-preview/'+config.type:'games/'+config.type;
   const limitReached=()=>Boolean(usage?.limit&&usage.used>=usage.limit);
   const storageKey=()=>`bazaar-game:${config.workspace.id}:${preview?'preview:':''}${config.type}`;
-  const rewardMessage=()=>preview?'试玩完成。':round.reward?`通关成功，获得 ${count.format(round.reward)} 星砂。`:'通关成功。';
+  function rewardMessage() {
+    if(config.type==='skies') {
+      if(preview) return `试玩结束 · 本局 ${round.score} 分`;
+      const balance=round.stars===undefined?'':` · 余额 ${count.format(round.stars)}`;
+      return `${round.reward?'新纪录！':'本局结束'} 星砂 +${round.reward}${balance}`;
+    }
+    return preview?'试玩完成。':round.reward?`通关成功，获得 ${count.format(round.reward)} 星砂。`:'通关成功。';
+  }
 
   function loadProgress() {
     try {
@@ -37,11 +44,13 @@ export function createMarketGames(preview) {
     next.textContent=preview?'新测试局':'再玩一局';
     next.hidden=!round||(!preview&&!round.completed);
     next.disabled=busy||limitReached();
-    reset.hidden=!active;
+    reset.hidden=!active||config.type==='skies';
     reset.disabled=busy;
     claim.hidden=!answer||!active||busy;
     host.inert=busy||!active||Boolean(answer);
-    find('reward').textContent=preview?'管理员试玩':`通关奖励 ${count.format(round&&!round.skipped?round.reward:config.reward)} 星砂`;
+    find('reward').textContent=preview?'管理员试玩':config.type==='skies'
+      ?`历史最高 ${round?.best_score??0} 分 · 每超 1 分得 1 星砂`
+      :`通关奖励 ${count.format(round&&!round.skipped?round.reward:config.reward)} 星砂`;
     const perDay=usage?.day&&round?.started_day&&round.started_day!==usage.day&&!round.skipped
       ?` · 本局计入 ${round.started_day}`:'';
     const limitHint=limitReached()?(active?' · 可继续本局':' · 今日次数已用完'):'';
@@ -63,13 +72,17 @@ export function createMarketGames(preview) {
     if(round&&!round.skipped) {
       if(round.completed) {
         host.innerHTML='<div class="arcade-win"><span aria-hidden="true">✓</span><strong>本局已通关</strong></div>';
+        if(config.type==='skies') {
+          host.querySelector('span').textContent='✦';
+          host.querySelector('strong').textContent=`本局 ${round.score} 分`;
+        }
       } else {
         board=new AbortController();
         marketGameBoards[config.type](host,round.layout,loadProgress(),saveProgress,solution=>{
           if(answer||!round||round.completed) return;
           answer=structuredClone(solution);
           queueMicrotask(()=>void finish());
-        },board.signal,preview);
+        },board.signal,preview,round.best_score);
       }
     }
     syncControls();
@@ -135,11 +148,12 @@ export function createMarketGames(preview) {
     syncControls();
     let reconcile=false;
     try {
-      await request(endpoint()+'/finish','',{id:round.id,solution:answer});
+      const result=await request(endpoint()+'/finish','',{id:round.id,solution:answer});
       if(run===version) {
-        round={...round,completed:1};
+        round={...round,...result,completed:1};
         answer=null;
-        board?.abort();
+        if(config.type==='skies') mount(round);
+        else board?.abort();
         panel.classList.add('is-won','celebrating');
         message.textContent=rewardMessage();
       }

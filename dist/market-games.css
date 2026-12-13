@@ -180,6 +180,65 @@ a.catalog-card:active { transform:translateY(2px); }
 .market-game-footer p { flex:1 1 160px; margin:0; color:var(--game-accent); font-size:14px; }
 .market-game-footer p:empty, .market-game-footer .arcade-inline:not(:has(button:not([hidden]))) { display:none; }
 .market-game-board { max-width:565px; margin:auto; }
+:is(.market-game,a.catalog-card)[data-game=skies] {
+  --game-accent:#94ebff; --game-panel:#30426b; --game-surface:#181b39; --game-halo:#35537e;
+}
+[data-game=skies] .catalog-art i {
+  width:25px; height:25px; top:16px; right:14px; border-radius:6px;
+  background:#aae4ff55; transform:rotate(-18deg); box-shadow:0 4px #5395bd;
+}
+[data-game=skies] .catalog-art i:nth-child(2) { right:42px; top:25px; }
+[data-game=skies] .catalog-art i:nth-child(3) { right:70px; top:34px; }
+@media(min-width:481px) {
+  .game-catalog-grid li:nth-child(3n+1):last-child:has([data-game=skies]) { grid-column:1/-1; }
+  .game-catalog-grid li:nth-child(3n+1):last-child [data-game=skies] {
+    min-height:0; grid-template-columns:auto 1fr; grid-template-rows:auto; column-gap:14px;
+  }
+  .game-catalog-grid li:nth-child(3n+1):last-child [data-game=skies] .catalog-icon { grid-row:1/6; }
+}
+[data-game=skies] .market-game-intro::before {
+  content:'每排 1 分，金星额外加 4 分。用方向键换道、空格跳跃，手机可滑动或点按。';
+  max-width:30em; margin:0 0 18px; text-align:center; line-height:1.8; color:#d7e7ff;
+}
+[data-game=skies] .market-game-board { max-width:100%; }
+.skies-stage {
+  height:clamp(260px,calc(100svh - 315px),520px); position:relative; overflow:hidden;
+  background:radial-gradient(circle at 72% 24%,#fffce3 0 5%,#ffe6bd88 5.4%,transparent 24%),
+    linear-gradient(#4961ad,#bb9ae1 18%,#ffceb0 35%,#a6c4ef 65%,#6865bb);
+  border-radius:15px; touch-action:none; user-select:none;
+}
+.skies-stage canvas { display:block; width:100%; height:100%; }
+.skies-hud,.skies-call { position:absolute; pointer-events:none; }
+.skies-hud { top:12px; left:12px; right:12px; display:flex; justify-content:space-between; align-items:center; }
+.skies-hud>* { padding:6px 12px; border-radius:14px; background:#19183cc9; font-size:14px; color:white; }
+.skies-hud b { display:inline-block; font-size:19px; color:#ffdf80; }
+.skies-call {
+  top:24%; left:50%; transform:translateX(-50%); font-size:28px; color:white;
+  text-shadow:0 2px 4px #3c2354,0 0 12px #402455;
+}
+.skies-controls { margin-top:10px; display:grid; grid-template-columns:1fr 1.45fr 1fr; gap:9px; }
+.skies-controls button {
+  touch-action:none; user-select:none; background:linear-gradient(#46628d,#2a3863);
+  border:1px solid #95cfff75; border-radius:12px; padding:10px; font-size:21px; font-weight:bold;
+  color:#edffff; box-shadow:0 4px #101329; cursor:pointer;
+}
+.skies-controls button[data-move="0"] { color:#392245; background:linear-gradient(#ffe69c,#ffb164); font-size:17px; }
+.skies-controls button:active { transform:translateY(3px); box-shadow:0 1px #101329; }
+[data-game=skies] .arcade-win { background:radial-gradient(ellipse,#405e874a,transparent 70%); }
+[data-game=skies] .arcade-win strong { font-size:24px; }
+[data-game=skies] .arcade-win span { color:#ffc966; background:none; font-size:46px; text-shadow:0 0 24px #ffb94894; }
+@media(pointer:coarse) { .skies-controls small { display:none; } }
+@media(max-height:540px) and (orientation:landscape) {
+  .games-shell:has([data-game=skies].market-game:not([hidden])) { padding:3px; }
+  .market-game[data-game=skies] { padding:7px; max-width:none; width:100%; }
+  [data-game=skies] .market-game-head { display:flex; justify-content:space-between; }
+  [data-game=skies] .market-game-head :is(p,.market-game-icon),[data-game=skies] .market-game-score { display:none; }
+  [data-game=skies] .market-game-board { position:relative; }
+  .skies-stage { height:calc(100svh - 78px); }
+  .skies-controls { position:absolute; bottom:9px; left:9px; right:9px; display:flex; pointer-events:none; }
+  .skies-controls button { min-width:64px; pointer-events:auto; }
+  .skies-controls button[data-move="0"] { order:3; margin-left:auto; }
+}
 .game-result { min-width:0; }
 :is(.market-game,.maze-game).is-won .game-result {
   position:relative; isolation:isolate; overflow:hidden; width:100%; padding:10px;
