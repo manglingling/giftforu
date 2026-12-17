@@ -43,6 +43,20 @@
 .admin-game-order { grid-column:3; grid-row:2/4; display:flex; gap:4px; }
 .admin-game-order button { min-width:35px; min-height:37px; padding:3px; }
 .admin-game-order button:disabled { cursor:default; }
+.admin-skies-best {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:5px 12px;
+  margin-top:12px;
+  padding:10px;
+  border-radius:9px;
+  background:#130f233d;
+}
+.admin-skies-best strong { color:#ffdfab; font-size:18px; }
+.admin-skies-best small { width:100%; color:var(--dim); }
+.admin-skies-best button:disabled { opacity:.55; cursor:default; }
 .admin-game-difficulty {
   display:grid;
   gap:7px;

@@ -1,0 +1,187 @@
+/* Paint over the existing draw states without adding a step to the draw. */
+.market-fx { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:-1; }
+#panel > .market-fx { position:fixed; z-index:0; width:100vw; height:100dvh; }
+/* A transform on the dialog would turn it into the viewport for the canvas. */
+#panel[open][data-stage]:has(> .market-fx) { animation:none; }
+#panel[open]:has(> .market-fx) .dialog-inner { z-index:1; }
+
+@media (prefers-reduced-motion:no-preference) {
+  .screen .vignette::before {
+    content:""; position:absolute; inset:0; pointer-events:none; opacity:.48;
+    background:radial-gradient(ellipse 50% 48% at 102% 13%,var(--draw-edge),transparent 68%),
+      radial-gradient(ellipse 42% 60% at -6% 83%,var(--draw-tint),transparent 78%),
+      linear-gradient(122deg,transparent 58%,#fff8d62b 60%,transparent 65%,#fffbeb26 68%,transparent 71%);
+    mask-image:linear-gradient(#000 12%,#0004 52%,#000 90%);
+    animation:market-light 13s ease-in-out infinite alternate;
+  }
+  @keyframes market-light { to { opacity:.22; transform:scale(1.2) translateX(-3%); } }
+  #panel[open]:is([data-stage=spotlight],[data-stage=roulette],[data-stage=batch]):not(:has(.reel-hit)) .dialog-inner {
+    animation:draw-arrive .24s ease-out backwards;
+  }
+  .screen .crest { position:relative; overflow:hidden; }
+  .screen .crest::after {
+    content:""; position:absolute; inset:-40%;
+    background:linear-gradient(115deg,transparent 43%,#fff5 52%,transparent 60%);
+    animation:draw-sheen 7s ease-in-out infinite; pointer-events:none;
+  }
+  .roll-one:enabled::after { animation:draw-sheen 6s 1.8s ease-in-out infinite; }
+  .screen .roll-ten:enabled .roll-icon { animation:market-bob 4s 1s ease-in-out infinite; }
+  @keyframes market-bob {
+    0%,72%,100% { translate:0; rotate:0deg; }
+    82% { translate:0 -3px; rotate:-14deg; }
+    90% { translate:0 1px; rotate:9deg; }
+  }
+  .screen:has(#turn-status[data-grade]) .vignette { animation:market-focus .88s ease-out; }
+  @keyframes market-focus { 28% { opacity:.28; } }
+  #turn-status[data-grade=S] {
+    box-shadow:0 0 8px #ffdc92,0 0 32px #ff961e96,inset 0 0 13px #ffa93860;
+    background:linear-gradient(115deg,#382138,#764326,#382138);
+  }
+  #panel:is([data-stage=spotlight],[data-stage=roulette]):not(:has(.reel-hit)) .reel-machine::before {
+    content:""; position:absolute; inset:-1px; z-index:3; pointer-events:none; border-radius:inherit;
+    background:linear-gradient(90deg,#ffda8b99,transparent 39% 61%,#ffda8b99);
+    box-shadow:0 0 32px #ffd78980,inset 0 0 18px #ffe49a94;
+    animation:prize-charge 2.08s both;
+  }
+  @keyframes prize-charge {
+    0%,48% { opacity:0; }
+    76% { opacity:.36; }
+    94% { opacity:.92; }
+    100% { opacity:.2; }
+  }
+  #panel[data-stage=batch] .reveal-cell:has(.settled) { animation:prize-lock .32s ease-out; }
+  @keyframes prize-lock { 35% { transform:scale(1.04); filter:brightness(1.33); } }
+  #panel[data-stage=batch]:has(.reveal-cell:last-child .settled) .reveal-grid {
+    animation:prize-grid-out 1.16s ease-in both;
+  }
+  @keyframes prize-grid-out {
+    0%,81% { transform:none; }
+    100% { opacity:.48; transform:scale(.93); }
+  }
+
+  /* Full-screen only while the original reel is showing its winner. */
+  #panel[open]:is([data-stage=roulette],[data-stage=spotlight]):has(.reel-hit) {
+    --span:min(98vw,110dvh,920px);
+    --ink:#ffe2a0; --bloom:#ffb13e; --night:#4d233a;
+    &:has([data-grade=A]) { --ink:#f7deff; --bloom:#de87ff; --night:#442061; }
+    &:has([data-grade=B]) { --ink:#d2f9ff; --bloom:#5cbcff; --night:#183969; }
+    &:has([data-grade=C]) { --ink:#d7ffdd; --bloom:#4ddea6; --night:#124437; }
+    inset:0; padding:0; margin:0; display:grid; place-items:center;
+    width:100vw; height:100dvh; max-width:none; max-height:none; border:none;
+    border-radius:0; box-shadow:none; animation:none; color:var(--ink);
+    background:radial-gradient(ellipse at center,var(--night),#100f27eb 72%,#0e0a1af5);
+    &::backdrop { background:#130d2199; backdrop-filter:blur(6px); }
+    & .dialog-inner {
+      width:100%; min-width:0; padding:6px 0; background:none; text-align:center; overflow:clip;
+    }
+    & .dialog-mark, & .dialog-inner::before, & .reel-hit::after { display:none; }
+    & #panel-title {
+      margin:0 auto; max-width:90%; color:var(--ink); font-weight:700;
+      font-size:clamp(18px,3.8vmin,34px); line-height:1.25; letter-spacing:.13em;
+      text-shadow:0 0 14px var(--bloom),0 2px 8px #140819;
+      animation:prize-heading .32s ease-out both;
+    }
+    & #panel-title::before, & #panel-title::after {
+      content:""; vertical-align:middle; display:inline-block; width:min(12vw,125px); height:10px;
+      background:linear-gradient(90deg,transparent,currentColor);
+      clip-path:polygon(0 46%,78% 39%,87% 0,100% 50%,87% 100%,78% 61%,0 54%); margin-right:12px;
+    }
+    & #panel-title::after { transform:scaleX(-1); margin:0 0 0 12px; }
+    & #panel-content .reel-hit {
+      width:var(--span); height:calc(var(--span)*.55); padding:0; margin:1.8dvh auto;
+      background:none; border:none; box-shadow:none;
+    }
+    & .reel-hit .settled {
+      display:grid; place-items:center; height:100%; width:100%; overflow:visible;
+      background:radial-gradient(closest-side,var(--prize-panel),transparent 70%);
+      border:0; box-shadow:none; animation:none;
+    }
+    & .reel-hit .settled::before {
+      width:52%; height:auto; inset:0; aspect-ratio:1; background-size:contain;
+      filter:drop-shadow(0 0 6px var(--bloom)); animation:prize-orbit 1.45s cubic-bezier(.1,.73,.23,1) both;
+    }
+    & .reel-hit .settled::after {
+      z-index:-1; inset:-40% -1%; clip-path:none; mask-image:radial-gradient(ellipse,#000 25%,transparent 70%);
+      background:repeating-conic-gradient(var(--prize-haze) 0deg,transparent 6deg 13deg);
+      animation:prize-rays 1.42s ease-out both;
+    }
+    & .reel-hit .reel-strip { position:absolute; inset:0; }
+    & .reel-hit .reel-face {
+      flex:0 0 100%; height:100%; padding:0; gap:0; background:none; box-shadow:none;
+      animation:prize-unseal .51s cubic-bezier(.15,.8,.3,1) both;
+    }
+    & .reel-hit .reel-face strong {
+      position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden;
+    }
+    & .reel-hit .reward-symbol {
+      font-size:calc(var(--span)*.201); display:grid; place-items:center; line-height:1;
+      filter:drop-shadow(0 8px 6px #160c2d77) drop-shadow(0 0 14px var(--bloom));
+    }
+    & #panel-content .reel-caption {
+      display:table; max-width:94vw; margin:0 auto; padding:6px min(7vw,80px);
+      color:#fff9e6; font-size:clamp(19px,4.5vmin,36px); line-height:1.35; font-weight:800;
+      text-wrap:balance; overflow-wrap:anywhere; text-shadow:0 2px 5px #0c061b,0 0 18px var(--bloom);
+      background:linear-gradient(90deg,transparent,#10082285 30% 70%,transparent);
+      border-block:1px solid; border-image:linear-gradient(90deg,transparent,var(--ink),transparent) 1;
+      animation:prize-caption .32s .055s ease-out both;
+    }
+    &:has([data-grade=S]) {
+      & .reel-hit .settled::before {
+        background-image:url('./prize-wings.svg'); width:100%; height:100%;
+        filter:drop-shadow(0 0 9px #ffbc338c); animation:prize-wings .52s cubic-bezier(.15,.78,.25,1) both;
+      }
+      & .reel-hit .reward-symbol { font-size:calc(var(--span)*.184); }
+      & .reel-hit .reel-strip::before {
+        content:""; position:absolute; inset:0; margin:auto; width:30%; aspect-ratio:1; border-radius:50%;
+        background:radial-gradient(circle,#9e5f2b,#30142f 74%); z-index:0;
+        animation:prize-caption .25s both;
+      }
+    }
+  }
+  @keyframes prize-orbit {
+    from { opacity:0; transform:scale(.48) rotate(-67deg); }
+    28% { opacity:1; }
+    to { transform:scale(1.04) rotate(25deg); }
+  }
+  @keyframes prize-wings {
+    0% { opacity:0; transform:scale(.32,.57); }
+    58% { opacity:1; transform:scale(1.035,1.04); }
+    100% { opacity:1; transform:scale(1); }
+  }
+  @keyframes prize-rays {
+    0% { opacity:0; transform:scale(.3) rotate(-15deg); }
+    23% { opacity:1; }
+    to { opacity:.42; transform:scale(1.08) rotate(12deg); }
+  }
+  @keyframes prize-unseal {
+    0% { opacity:.2; transform:scale(.38) translateY(10%); }
+    45% { opacity:1; transform:scale(1.12) translateY(-2%); }
+    75% { transform:scale(.97); }
+    100% { transform:none; }
+  }
+  @keyframes prize-heading { from { opacity:0; translate:0 -13px; letter-spacing:.35em; } }
+  @keyframes prize-caption { from { opacity:0; transform:translateY(12px) scale(.9); } }
+
+  /* The light fades over the existing summary while the controls stay usable. */
+  #panel .rewards .reward:only-child { animation:prize-keep .35s ease-out both; }
+  @keyframes prize-keep { from { opacity:.72; transform:scale(1.04); } }
+  #panel:has(.rewards .reward[data-grade=S]) {
+    border-color:#ffda80;
+    box-shadow:0 0 48px #f29d3663,0 16px 60px #0a061ac4,inset 0 0 24px #ffcc641c;
+    & #panel-title { color:#ffe6a6; text-shadow:0 0 16px #ffaf448c; }
+    & .reward[data-grade=S]::after { animation:draw-foil 1.8s var(--stagger) 2 both; }
+    & .reward[data-grade=S]:only-child .reward-symbol::before {
+      background-image:url('./prize-wings.svg'); inset:-62% -120%; animation:prize-keep .4s ease-out both;
+    }
+    & .reward[data-grade=S]:only-child .reward-symbol { margin-block:clamp(20px,3.8dvh,38px); }
+  }
+  @media (max-height:480px) {
+    #panel[open]:is([data-stage=roulette],[data-stage=spotlight]):has(.reel-hit) {
+      & #panel-content .reel-hit { margin:1dvh auto; }
+      & #panel-content .reel-caption { padding-block:3px; font-size:17px; }
+    }
+    #panel:has(.rewards) .reward[data-grade=S]:only-child .reward-symbol { margin-block:10px; }
+  }
+}
+@media (prefers-reduced-motion:reduce) { .market-fx { display:none; } }
+

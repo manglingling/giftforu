@@ -5,6 +5,7 @@ import {copyScenes,copyPreview} from './copy-preview.js';
 import {prizeRequestCard} from './collection-panels.js';
 import {gameLibrary,gamePreviewUrl} from './game-library.js';
 import {playerActivityPage,renderPlayerActivity} from './admin-activity.js';
+import {createDesk, catalogTools, queueTools, gameTools} from './admin-desk.js';
 import {escapeHtml as t, fillCopy, giftImage, loadCopy, PRIZE_GRADES, request, formLinks, useWorkspaceAlias, workspaceAlias, workspaceUrl} from './api.js';
 
 const $=id=>document.getElementById(id);
@@ -14,7 +15,7 @@ const note=$('admin-note');
 const work=$('admin-workspace');
 const settings=Promise.all([fetch('./markets.json').then(res=>res.json()),loadCopy()]);
 const linkedSection=new URLSearchParams(location.search).get('section');
-let section=['games','activity'].includes(linkedSection)?linkedSection:'gifts';
+let section=[...$('admin-nav').querySelectorAll('[data-page]')].some(el=>el.dataset.page===linkedSection)?linkedSection:'gifts';
 let markets, groups, market='astral', selected='', scope='global', group='home';
 let data, busy=false, filter='', showOverrides=false;
 const drafts=new Map();
@@ -30,6 +31,15 @@ const numeric=[...Object.keys(batchGiftNumbers),'limit','active','price','exchan
 const batchGiftFields=[...Object.keys(batchGiftNumbers),'grade','active','exchange_enabled'];
 const giftFields=[...batchGiftFields,'name','icon','description','image'];
 const cropped=new WeakMap();
+const desk=createDesk({content,work,note,limit:batchLimit,updateAdminBatch,busy:()=>busy});
+const giftDrafts=new Map();
+const giftContext=new WeakMap();
+const newKey=()=>section+':'+market;
+const hasDrafts=()=>desk.hasDrafts()||[...drafts.values()].some(map=>map.size);
+window.addEventListener('beforeunload',event=>{
+  if(!hasDrafts())return;
+  event.preventDefault();event.returnValue=true;
+});
 sessionStorage.removeItem('bazaar-admin');
 if(location.hash) history.replaceState(null,'',location.pathname+location.search);
 
@@ -60,33 +70,44 @@ function giftPage(exchange=false) {
   gifts.forEach(gift=>{if(gift.active&&gift.stock>0) totals[gift.grade]+=gift.weight;});
   const rows=gifts.map(gift=>{
     const percent=gift.active&&gift.stock>0&&totals[gift.grade]>0?(100*gift.weight/totals[gift.grade]).toFixed(1)+'%':'—';
-    return `<tr class="${gift.id===selected?'active-gift':''}">
+    return `<tr class="${gift.id===selected?'active-gift':''}" data-grade="${gift.grade}">
       <td><input type="checkbox" class="batch-pick" data-admin-pick="gifts" value="${t(gift.id)}" aria-label="选择 ${t(gift.name)}"></td>
-      <td><button type="button" class="gift-edit" data-edit="${t(gift.id)}" aria-pressed="${gift.id===selected}"><span class="admin-prize-icon">${mediaMarkup(gift)}</span><span>${t(gift.name)}</span></button>${exchange?'':`<small class="admin-gift-price">兑换 ${gift.stars} 星砂 · ${gift.gold} 金币${gift.exchange_enabled?'':' · 已关闭'}</small>`}<small class="admin-gift-price">回收 ${gift.recycle_stars??100} 星砂 · ${gift.recycle_gold??60} 金币</small></td>
-      <td>${gift.grade}</td><td>${gift.stock}</td><td>${exchange?gift.stars+' · '+gift.gold:gift.weight+' · '+percent}</td>
-      <td>${exchange?(gift.exchange_enabled?'开放':'关闭'):(gift.active?'上架':'下架')}</td>
+      <td><button type="button" class="gift-edit" data-edit="${t(gift.id)}" aria-pressed="${gift.id===selected}"><span class="admin-prize-icon">${mediaMarkup(gift)}</span><span>${t(gift.name)}</span></button>
+        <small class="admin-gift-price${exchange?' desk-mobile-only':''}" data-jump="stars">兑换 ${gift.stars} 星砂 · ${gift.gold} 金币${gift.exchange_enabled?'':' · 已关闭'}</small>
+        <small class="admin-gift-price" data-jump="recycle_stars">回收 ${gift.recycle_stars??100} 星砂 · ${gift.recycle_gold??60} 金币</small>
+        ${exchange?'':`<small class="admin-gift-price desk-mobile-only" data-jump="weight">权重 ${gift.weight} · 同级 ${percent}</small>`}</td>
+      <td data-jump="grade"><b class="desk-grade">${gift.grade}</b></td>
+      <td class="${gift.stock===0?'desk-empty-stock':''}" data-jump="stock" title="编辑库存">${gift.stock}</td>
+      <td data-jump="${exchange?'stars':'weight'}">${exchange?gift.stars+' · '+gift.gold:gift.weight+' · '+percent}</td>
+      <td data-jump="${exchange?'exchange_enabled':'active'}"><span class="desk-state" data-on="${exchange?gift.exchange_enabled:gift.active}">${exchange?(gift.exchange_enabled?'开放':'关闭'):(gift.active?'上架':'下架')}</span></td>
     </tr>`;
   }).join('');
-  return `<div class="admin-heading"><h2>${exchange?'兑换管理':'奖品管理'}</h2><label>集市 <select id="admin-market">${marketOptions(market)}</select></label></div>
+  return `<div class="admin-heading desk-title"><h2>${exchange?'兑换管理':'奖品管理'}</h2><label>集市 <select id="admin-market">${marketOptions(market)}</select></label>
+    <button type="button" class="secondary" data-reload-desk>刷新</button>
+    <button type="button" class="confirm" data-new>＋ 新增奖品</button></div>
     <div class="admin-gift-layout">
       <section class="admin-gift-list" aria-label="奖品列表">
-        <p>${exchange?'可单独开放或关闭兑换，库存与抽奖共用。 <a href="#redemption-title">查看兑换记录</a>':'同级奖品按权重分配概率。抽奖上架与兑换开放分别设置，移除奖品会同时关闭两个渠道。'}</p>
+        ${catalogTools(exchange)}
+        <p>${exchange?'库存与抽奖共用。 <a href="#redemption-title">查看兑换记录 ↓</a>':'同级概率按抽奖权重计算。抽奖、兑换分别设置，删除会关闭两项。'}</p>
         ${gifts.length?`<form class="gift-form admin-batch" data-task="batch-gifts">
           <input type="hidden" name="market" value="${t(market)}"><span data-admin-count="gifts">已选 0 件</span>
-          <label>批量操作<select name="action" required><option value="">请选择</option><option value="edit">批量修改</option>${exchange?'<option value="exchange-on">开放兑换</option><option value="exchange-off">关闭兑换</option>':'<option value="on">抽奖上架</option><option value="off">抽奖下架</option><option value="remove">从奖池删除</option>'}</select></label>
+          <label><select name="action" aria-label="批量操作" required><option value="">批量操作</option><option value="edit">批量修改</option>${exchange?'<option value="exchange-on">开放兑换</option><option value="exchange-off">关闭兑换</option>':'<option value="on">抽奖上架</option><option value="off">抽奖下架</option><option value="remove">从奖池删除</option>'}</select></label>
+          <button type="button" class="secondary" data-uncheck="gifts">取消选择</button>
           ${batchGiftEditor()}<button type="submit" class="confirm" disabled>执行</button>
         </form>`:''}
-        <div class="table-scroll"><table><thead><tr><th><input type="checkbox" class="batch-pick" data-admin-all="gifts" aria-label="全选当前集市奖品" ${gifts.length?'':'disabled'}></th><th>奖品</th><th>等级</th><th>库存</th><th>${exchange?'星砂 · 金币':'权重 · 同级概率'}</th><th>${exchange?'兑换':'抽奖'}</th></tr></thead><tbody>${rows||'<tr><td colspan="6">当前集市暂无奖品。</td></tr>'}</tbody></table></div>
+        <div class="table-scroll"><table><thead><tr><th><input type="checkbox" class="batch-pick" data-admin-all="gifts" aria-label="全选筛选结果" ${gifts.length?'':'disabled'}></th><th>奖品</th><th>等级</th><th>库存</th><th>${exchange?'星砂 · 金币':'权重 · 同级概率'}</th><th>${exchange?'兑换':'抽奖'}</th></tr></thead><tbody>${rows}</tbody></table><div data-no-results hidden>没有符合条件的奖品</div></div>
       </section>
       <section class="admin-gift-editor" aria-labelledby="gift-editor-title">${giftEditor(exchange)}</section></div>`;
 }
 
 function giftEditor(exchange) {
-  const working=data.gifts.find(g=>g.market===market&&g.id===selected)||{id:'',name:'',icon:'✦',grade:'C',stock:0,
+  const working=giftDrafts.get(selected||newKey())?.values||data.gifts.find(g=>g.market===market&&g.id===selected)||{id:'',name:'',icon:'✦',grade:'C',stock:0,
     weight:exchange?0:10,stars:exchange?105:0,gold:exchange?60:0,active:Number(!exchange),exchange_enabled:Number(exchange)};
   const libraryChoice=isLibraryIcon(working.icon);
-  return `<div class="admin-heading"><h3 id="gift-editor-title">${working.id?'编辑奖品':exchange?'新增兑换奖品':'新增奖品'}</h3>${working.id?'<button type="button" class="secondary" data-new>新增奖品</button>':''}</div>
-    <form class="gift-form admin-fields admin-card" data-task="gift">
+  return `<div class="admin-heading"><h3 id="gift-editor-title">${working.id?'编辑奖品':exchange?'新增兑换奖品':'新增奖品'}</h3>
+      <button type="button" class="secondary" data-back-list>返回列表</button>
+      <div class="desk-step"><button type="button" data-step="-1" aria-label="上一件">‹</button><span data-position></span><button type="button" data-step="1" aria-label="下一件">›</button></div></div>
+    <form class="gift-form admin-fields admin-card" data-task="gift" id="desk-editor">
       <input type="hidden" name="id" value="${t(working.id)}"><input type="hidden" name="market" value="${t(market)}">
       <input type="hidden" name="image" value="${t(working.image)}">
       <label>奖品名称<input name="name" maxlength="80" value="${t(working.name)}" required></label>
@@ -112,11 +133,16 @@ function giftEditor(exchange) {
       <label class="admin-wide">奖品说明<textarea name="description" rows="3" maxlength="500">${t(working.description)}</textarea></label>
       <div class="admin-wide admin-media">
         <div class="admin-media-preview">${mediaMarkup(working)}</div>
-        <label>选择并裁切奖品图片<input type="file" name="file" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp,image/avif"><small data-crop-info>最长边 640 像素，自动压缩到 256 KB 以内</small></label>
+        <label>奖品图片 · 支持拖入或粘贴<input type="file" name="file" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp,image/avif"><small data-crop-info>最长边 640 像素，自动压缩到 256 KB 以内</small></label>
         <button type="button" class="secondary" data-clear-image>移除图片</button>
       </div>
-      <button type="submit" class="confirm">保存奖品</button>
-    </form>`;
+    </form>
+    <div class="desk-editor-actions">
+      <button type="button" class="secondary" data-revert>还原</button>
+      ${working.id?'<button type="button" class="secondary" data-duplicate>复制新增</button>':''}
+      <button type="submit" form="desk-editor" class="confirm" title="Ctrl / ⌘ + S">保存奖品</button>
+      ${working.id?'<button type="submit" form="desk-editor" class="secondary" data-save-next>保存并下一件</button>':''}
+    </div>`;
 }
 
 const exchangeStatus={held:'在背包',pending:'待发货',recycled:'已回收',shipped:'已发货'};
@@ -141,6 +167,7 @@ function itemHistoryPage() {
         <div class="admin-history-pity" data-history-pity></div>
       </section>
     </div>
+    <div class="desk-ranges"><button type="button" class="secondary" data-days="1">今天</button><button type="button" class="secondary" data-days="7">近 7 天</button><button type="button" class="secondary" data-days="30">近 30 天</button><button type="button" class="secondary" data-days="0">清除筛选</button></div>
     <form class="gift-form admin-history-filters" data-history-filters>
       <label>奖品名称<input type="search" name="query" placeholder="搜索奖品" maxlength="80" value="${t(query)}"></label>
       <label>集市<select name="market">${option('','全部集市',!market)+marketOptions(market)}</select></label>
@@ -245,6 +272,7 @@ function prizeRequestsPage() {
   })).join('');
   return `<div class="admin-heading"><h2>奖品申请</h2><button type="button" class="secondary" data-request-reload>刷新申请</button></div>
     <p class="admin-request-intro">审批结果会显示给本组主角。新增奖品仍在「奖品管理」中操作。</p>
+    ${requests.length?queueTools('requests'):''}
     <div class="prize-request-list">${cards||'<p>本组暂无奖品申请。</p>'}</div>`;
 }
 
@@ -271,8 +299,9 @@ function gamesPage() {
     <form class="gift-form admin-card admin-games" data-task="games">
       <div class="admin-game-settings">
       <label>小游戏入口<select name="games_enabled">${option(0,'关闭',!enabled)+option(1,'开启',enabled)}</select></label>
+      ${gameTools()}
       </div>
-      <p>每款游戏独立计次，0 表示不限。用上下箭头调整显示顺序。可先按当前难度试玩，保存后从主角的下一局起生效。</p>
+      <p>每日次数填 0 表示不限。可直接选择排位或用箭头微调。保存后从主角下一局开始生效。</p>
       <div class="admin-game-rules">${data.game_rules.map((rule,index)=>gameRuleCard(rule,index,data.game_rules.length)).join('')}</div>
       <div class="form-actions"><button type="submit" class="confirm">保存小游戏设置</button></div>
     </form>
@@ -306,7 +335,7 @@ function gameRuleCard(rule,index,total) {
     <legend>${t(title)}</legend>
     <div class="admin-game-rule-fields">
       <label class="admin-game-toggle"><input type="checkbox" data-rule-enabled ${rule.enabled?'checked':''}>允许游玩</label>
-      ${game==='skies'?`<span>只奖励破纪录的分数差<br>历史最高 ${historyNumber.format(rule.round?.best_score??0)} 分</span>`:input('reward_'+game,'星砂奖励',reward)}
+      ${game==='skies'?'<span>只奖励破纪录的分数差</span>':input('reward_'+game,'星砂奖励',reward)}
       ${input('limit_'+game,'每日次数',limit,{max:10000})}
       <small>今日开局 ${historyNumber.format(rule.started_today??rule.used??0)} 局 · 计次 ${historyNumber.format(rule.used??0)} 局
         · 通关 ${historyNumber.format(rule.finished_today??rule.done??0)} 局${rule.active?' · 进行中':''}</small>
@@ -315,6 +344,11 @@ function gameRuleCard(rule,index,total) {
         <button class="secondary" type="button" data-game-move="down" aria-label="下移${t(title)}" ${index===total-1?'disabled':''}>↓</button>
       </div>
     </div>
+    ${game==='skies'?`<div class="admin-skies-best">
+      <span>历史最高 <strong data-skies-best>${historyNumber.format(rule.round?.best_score??0)}</strong> 分</span>
+      <button class="secondary" type="button" data-reset-skies-best ${rule.round?.best_score?'':'disabled'}>重置历史最高分</button>
+      <small role="status">仅重置本组主角的纪录，不扣回已获得的星砂。</small>
+    </div>`:''}
     <div class="admin-game-difficulty" role="group" aria-label="${t(title)}的难度">
       <strong>难度</strong>
       <div>${difficulty}</div>
@@ -343,7 +377,9 @@ function oddsCard(id,rates) {
   </label>`).join('');
   return `<form class="gift-form admin-fields admin-card" data-task="odds">
     <h3>${t(marketLabel(id))}</h3><input type="hidden" name="market" value="${t(id)}">
-    ${fields}<p data-odds-total>合计 100%</p><button type="submit" class="confirm">保存概率</button>
+    ${fields}<div class="desk-meter" aria-hidden="true">${PRIZE_GRADES.map(g=>`<i data-grade="${g}"></i>`).join('')}</div>
+    <p data-odds-total>合计 100%</p>
+    <button type="button" class="secondary" data-balance>补齐 C 级</button><button type="submit" class="confirm">保存概率</button>
   </form>`;
 }
 
@@ -399,8 +435,8 @@ function linksPage() {
   const fields=Array.from({length:4},(_,i)=>`<label>链接 ${i+1}<input name="link" maxlength="64" pattern="[a-zA-Z0-9_\\-]+" value="${t(data.links[i])}" autocapitalize="off" spellcheck="false" ${i===0?'required':''}></label>`).join('');
   return `<h2>访问链接</h2><p>每组可设置 1 至 4 个 js 值。所有链接进入同一个集市并共用本组数据。修改后，原值会停止使用。</p>
     <div class="admin-link-list">${data.links.map(alias=>`<div><strong>${t(alias)}</strong>
-      <a href="${workspaceUrl(alias)}" target="_blank" rel="noopener">玩家链接</a>
-      <a href="${workspaceUrl(alias,true)}" target="_blank" rel="noopener">后台链接</a></div>`).join('')}</div>
+      <a href="${workspaceUrl(alias)}" target="_blank" rel="noopener">玩家链接</a><button type="button" class="secondary" data-clip="link">复制玩家链接</button>
+      <a href="${workspaceUrl(alias,true)}" target="_blank" rel="noopener">后台链接</a><button type="button" class="secondary" data-clip="link">复制后台链接</button></div>`).join('')}</div>
     <form class="gift-form admin-fields admin-card" data-task="links" method="post">${fields}
       <button type="submit" class="confirm">保存链接</button>
     </form>`;
@@ -415,11 +451,12 @@ function labelWorkspace(workspace) {
 
 function shippingPage() {
   const shipping=data.shipping;
-  if(!shipping.length) return '<h2>发货管理</h2><p>当前没有发货申请。</p>';
+  const title='<div class="admin-heading"><h2>发货管理</h2><button type="button" class="secondary" data-reload-desk>刷新</button></div>';
+  if(!shipping.length) return title+'<p>当前没有发货申请。</p>';
   const pending=shipping.some(item=>item.status==='pending');
-  return `<h2>发货管理</h2>
+  return title+queueTools('shipping')+`
     ${pending?`<form class="gift-form admin-batch admin-card" data-task="batch-shipped">
-      <label class="admin-batch-check"><input type="checkbox" class="batch-pick" data-admin-all="shipping">全选待发货</label>
+      <label class="admin-batch-check"><input type="checkbox" class="batch-pick" data-admin-all="shipping">全选筛选内待发货</label>
       <span data-admin-count="shipping">已选 0 件</span>
       <label>同包快递公司<input name="carrier" maxlength="60" required></label>
       <label>同包运单号<input name="tracking" maxlength="100" required></label>
@@ -430,12 +467,14 @@ function shippingPage() {
       const waiting=item.status==='pending';
       return `<article class="admin-card shipment" data-shipment="${t(item.id)}">
         <h3>${waiting?`<input type="checkbox" class="batch-pick" data-admin-pick="shipping" value="${t(item.id)}" aria-label="选择 ${t(item.name)}">`:''}<span class="admin-prize-icon">${mediaMarkup(item)}</span> ${t(item.name)} · ${waiting?'待发货':'已发货'}</h3>
-        <p>${t(item.player_name)} · ${t(marketLabel(item.market))}${item.source==='exchange'?' · 兑换奖品':''}</p>${waiting?shipmentForm(item):`<p>${t(item.carrier)} · ${t(item.tracking)}</p>`}</article>`;
+        <p>${t(item.player_name)} · ${t(marketLabel(item.market))}${item.source==='exchange'?' · 兑换奖品':''}</p>${waiting?shipmentForm(item):`<p>${t(item.carrier)} · ${t(item.tracking)}</p><button type="button" class="secondary" data-clip="tracking">复制运单号</button>`}</article>`;
     }).join('')}</div>`;
 }
 
 function shipmentForm(item) {
   return `<p>${t(item.recipient)} · ${t(item.phone)}</p><p>${t(item.address)}</p>
+    <div class="desk-ranges"><button type="button" class="secondary" data-clip="address">复制收件信息</button>
+    <button type="button" class="secondary" data-pack>选中同收件信息</button></div>
     <form class="gift-form admin-fields" data-task="shipped">
       <input type="hidden" name="item" value="${t(item.id)}">
       <label>快递公司<input name="carrier" maxlength="60" required></label>
@@ -578,18 +617,19 @@ function draftCount() {
 }
 
 function selectedChecks(group) {
-  return [...content.querySelectorAll('[data-admin-pick="'+group+'"]:checked')];
+  return desk.visibleChecks(group).filter(check=>check.checked);
 }
 
 function updateAdminBatch(group) {
-  const checks=[...content.querySelectorAll('[data-admin-pick="'+group+'"]')];
+  const checks=desk.visibleChecks(group);
   const total=checks.filter(check=>check.checked).length;
   const all=content.querySelector('[data-admin-all="'+group+'"]');
   const count=content.querySelector('[data-admin-count="'+group+'"]');
   if(!all||!count) return;
-  all.checked=total>0&&total===checks.length;
-  all.indeterminate=total>0&&total<checks.length;
-  count.textContent='已选 '+total+' 件';
+  all.disabled=!checks.length;
+  all.checked=total>0&&total===Math.min(batchLimit,checks.length);
+  all.indeterminate=total>0&&!all.checked;
+  count.textContent='已选 '+total+' 件'+(total===batchLimit?'（上限）':'');
   const form=count.closest('form');
   if(group==='gifts') {
     const action=form.elements.action.value;
@@ -598,7 +638,9 @@ function updateAdminBatch(group) {
     const hasChanges=batchGiftFields.some(key=>form.elements[key].value!=='');
     form.querySelector('.confirm').disabled=!total||!action||(action==='edit'&&!hasChanges);
   } else {
-    form.querySelector('.confirm').disabled=!total;
+    const mixed=desk.mixedDelivery(checks.filter(check=>check.checked));
+    form.querySelector('.confirm').disabled=!total||mixed;
+    form.querySelector('p').textContent=mixed?'收件信息不同，请按同一收件人、电话和地址分别发货。':'同一收件地址的礼物可以合并为一个包裹。';
   }
   for(const check of checks) check.disabled=total>=batchLimit&&!check.checked;
 }
@@ -617,9 +659,43 @@ function clearCrop(form) {
   cropped.delete(form);
 }
 
-function selectGift(id) {
+// Keep edits in this signed-in tab only. Each draft keeps its original version for conflict checks.
+function readGift(form) {
+  const values=Object.fromEntries(new FormData(form));
+  delete values.file;
+  for(const key of numeric) if(key in values&&values[key]!=='') values[key]=Number(values[key]);
+  return values;
+}
+
+function rememberGift(form) {
+  const context=giftContext.get(form);
+  if(!context||!form.isConnected) return;
+  const values=readGift(form), image=cropped.get(form);
+  if(!image&&giftFields.every(k=>context.initial[k]===values[k])) giftDrafts.delete(context.key);
+  else giftDrafts.set(context.key,{...context,values,blob:image?.blob});
+  desk.markDrafts(giftDrafts,context.key);
+}
+
+function bindGift() {
+  const form=$('desk-editor');
+  if(!form)return;
+  const key=selected||newKey(), draft=giftDrafts.get(key);
+  const original=data.gifts.find(g=>g.id===selected);
+  giftContext.set(form,{key,original:draft?.original??original,initial:draft?.initial??readGift(form)});
+  if(draft?.blob){
+    const url=URL.createObjectURL(draft.blob);
+    cropped.set(form,{url,blob:draft.blob});
+    const image=new Image();image.src=url;image.alt='';image.className='gift-image';
+    form.querySelector('.admin-media-preview').replaceChildren(image);
+    form.querySelector('[data-crop-info]').textContent='已裁切，保存时上传';
+  }
+  desk.markDrafts(giftDrafts,key);
+  desk.updateSteps(selected);
+}
+
+function selectGift(id,force=false,field='name') {
   const editor=content.querySelector('.admin-gift-editor');
-  if(id!==selected) {
+  if(id!==selected||force) {
     clearCrop(editor.querySelector('[data-task=gift]'));
     selected=id;
     content.querySelectorAll('.admin-gift-list [data-edit]').forEach(button=>{
@@ -628,8 +704,9 @@ function selectGift(id) {
       button.closest('tr').classList.toggle('active-gift',active);
     });
     editor.innerHTML=giftEditor(section==='exchange');
+    bindGift();
   }
-  editor.querySelector('[name=name]').focus({preventScroll:matchMedia('(min-width:1000px)').matches});
+  desk.focusEditor(id,field);
 }
 
 function render(preserveGiftScroll=false) {
@@ -640,10 +717,16 @@ function render(preserveGiftScroll=false) {
   work.hidden=!data;
   login.hidden=!!data;
   if(!data) {content.replaceChildren();return;}
+  if(selected&&!data.gifts.some(g=>g.id===selected&&g.market===market))selected='';
+  if(['exchange','gifts'].includes(section)&&!selected&&!giftDrafts.has(newKey())&&matchMedia('(min-width:1000px)').matches){
+    selected=data.gifts.find(g=>g.market===market)?.id||'';
+  }
   work.querySelectorAll('[data-page]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.page===section)));
   const pages={gifts:giftPage,itemHistory:itemHistoryPage,activity:()=>playerActivityPage(activityFilters,activityMarkets()),
     prizeRequests:prizeRequestsPage,exchange:exchangePage,copy:copyPage,pity:pityPage,games:gamesPage,account:accountPage,shipping:shippingPage,links:linksPage};
   content.innerHTML=pages[section]();
+  desk.mount(data,section,market);
+  bindGift();
   if(scroll) {
     content.querySelector('.admin-gift-list .table-scroll')?.scrollTo(scroll.left,scroll.top);
     window.scrollTo(scroll.x,scroll.y);
@@ -702,6 +785,10 @@ function signedOut(message='') {
   activityPage=1;
   activityToday='';
   drafts.clear();
+  giftDrafts.clear();
+  desk.clear();
+  selected='';
+  market='astral';
   note.textContent=message;
   render();
 }
@@ -725,16 +812,13 @@ login.addEventListener('submit',async event=>{
 work.addEventListener('input',event=>{
   const field=event.target;
   if(field.form?.dataset.task==='batch-gifts') updateAdminBatch('gifts');
-  if(field.form?.dataset.task==='odds') {
-    const total=PRIZE_GRADES.reduce((sum,grade)=>sum+Math.round(Number(field.form.elements[grade].value)*100),0);
-    field.form.querySelector('[data-odds-total]').textContent='合计 '+total/100+'%';
-  }
   if(field.matches('[data-manual-icon]')) {
     field.form.elements.icon.value=field.value;
     field.placeholder='输入符号或 Emoji';
     field.required=true;
     paintFallbackIcon(field.form);
   }
+  if(field.form?.dataset.task==='gift'&&field.name!=='file')rememberGift(field.form);
   if(field.id==='copy-search') {filter=field.value;copyFields();return;}
   if(!field.dataset.copyKey) return;
   const key=field.dataset.copyKey;
@@ -755,7 +839,10 @@ work.addEventListener('change',async event=>{
     historyDailyEnd=field.value;
     return void loadItemHistory();
   }
-  if(field.id==='admin-market') {market=field.value;selected='';render();}
+  if(field.id==='admin-market') {
+    if(busy){field.value=market;return;}
+    market=field.value;selected='';render();
+  }
   if(field.id==='copy-scope') {scope=field.value;render();}
   if(field.id==='copy-preview-market') {previewMarket=field.value;copyFields();}
   if(field.id==='copy-preview-record') {previewRecord=field.value;renderCopyDemo();}
@@ -769,15 +856,21 @@ work.addEventListener('change',async event=>{
   if(field.dataset.adminPick) updateAdminBatch(field.dataset.adminPick);
   if(field.dataset.adminAll) {
     const group=field.dataset.adminAll;
-    const checks=[...content.querySelectorAll('[data-admin-pick="'+group+'"]')];
+    const checks=desk.visibleChecks(group);
     checks.forEach((check,i)=>{check.checked=field.checked&&i<batchLimit;});
     updateAdminBatch(group);
   }
   if(field.name==='file'&&field.files[0]&&!busy) {
     const form=field.form, file=field.files[0];
     field.value='';
+    await editImage(form,file);
+  }
+});
+
+async function editImage(form,file){
+    if(busy)return;
     busy=true;
-    const save=form.querySelector('.confirm');
+    const save=content.querySelector('.desk-editor-actions .confirm');
     save.disabled=true;
     try {
       const result=await cropPrize(file);
@@ -785,6 +878,7 @@ work.addEventListener('change',async event=>{
       clearCrop(form);
       result.url=URL.createObjectURL(result.blob);
       cropped.set(form,result);
+      rememberGift(form);
       const image=new Image();
       image.className='gift-image';image.alt='';image.src=result.url;
       form.querySelector('.admin-media-preview').replaceChildren(image);
@@ -792,11 +886,57 @@ work.addEventListener('change',async event=>{
       note.textContent='';
     } catch(error) {note.textContent=error.message;}
     finally {busy=false;save.disabled=false;}
+}
+
+work.addEventListener('dragover',event=>{
+  const form=event.target.closest('#desk-editor');
+  if(form&&event.dataTransfer.types.includes('Files')){
+    event.preventDefault();
+    form.classList.add('desk-drag');
   }
+});
+work.addEventListener('dragleave',event=>{
+  const form=event.target.closest('#desk-editor');
+  if(form&&!form.contains(event.relatedTarget))form.classList.remove('desk-drag');
+});
+work.addEventListener('drop',event=>{
+  const form=event.target.closest('#desk-editor');
+  if(!form||!event.dataTransfer.files.length)return;
+  event.preventDefault();
+  form.classList.remove('desk-drag');
+  const file=event.dataTransfer.files[0];
+  if(file.type.startsWith('image/'))void editImage(form,file);
+  else note.textContent='请拖入图片文件。';
+});
+document.addEventListener('paste',event=>{
+  const form=$('desk-editor');
+  if(!form?.getClientRects().length||busy||document.querySelector('dialog[open]'))return;
+  const image=Array.from(event.clipboardData?.files||[]).find(file=>file.type.startsWith('image/'));
+  if(!image||(!form.contains(event.target)&&event.target.matches('input,textarea,select')))return;
+  event.preventDefault();
+  void editImage(form,image);
 });
 
 work.addEventListener('click',async event=>{
   if(busy) return;
+  const resetBest=event.target.closest('[data-reset-skies-best]');
+  if(resetBest) {
+    const round=data.game_rules.find(rule=>rule.game==='skies').round;
+    const box=resetBest.closest('.admin-skies-best');
+    const status=box.querySelector('[role=status]');
+    if(!round?.best_score||!confirm(`将本组主角的 Keyboard Skies 历史最高分从 ${historyNumber.format(round.best_score)} 分重置为 0？\n下一次结算将从 0 分计算奖励。已有星砂、游戏进度、每日次数和其他游戏均保留。`)) return;
+    busy=resetBest.disabled=true;
+    try {
+      const result=await request('admin/reset-skies-best','',{id:round.id,best_score:round.best_score});
+      round.best_score=result.best_score;
+      box.querySelector('[data-skies-best]').textContent=String(round.best_score);
+      status.textContent='已重置历史最高分，已有星砂未变。';
+    } catch(error) {
+      status.textContent=error.message;
+      resetBest.disabled=false;
+    } finally {busy=false;}
+    return;
+  }
   const trial=event.target.closest('[data-game-preview]');
   if(trial) {
     const row=trial.closest('[data-game-rule]');
@@ -863,6 +1003,7 @@ work.addEventListener('click',async event=>{
         field.placeholder=libraryChoice?label:'输入符号或 Emoji';
         field.required=!libraryChoice;
         paintFallbackIcon(form);
+        rememberGift(form);
       }
     });
     return;
@@ -904,18 +1045,18 @@ work.addEventListener('click',async event=>{
     return void loadItemHistory();
   }
   const page=event.target.closest('[data-page]');
-  if(page||event.target.closest('[data-request-reload]')) {
+  if(page||event.target.closest('[data-request-reload],[data-reload-desk]')) {
     if(page) {
-      if(section==='games'&&page.dataset.page==='games') return;
+      if(section===page.dataset.page) return;
+      if(section==='games'&&!desk.protectGames())return;
       section=page.dataset.page;
       selected='';
       const url=new URL(location.href);
-      if(['games','activity'].includes(section)) url.searchParams.set('section',section);
-      else url.searchParams.delete('section');
+      url.searchParams.set('section',section);
       history.replaceState(null,'',url);
     }
     note.textContent='';
-    if(['prizeRequests','pity','games'].includes(section)) {
+    if(!page||['prizeRequests','pity','games','shipping'].includes(section)) {
       busy=true;
       try {await refresh();}
       catch(error) {
@@ -927,14 +1068,36 @@ work.addEventListener('click',async event=>{
   }
   const shipment=event.target.closest('[data-ship-item]');
   if(shipment) {
+    desk.clearQueue('shipping');
     section='shipping';
+    const url=new URL(location.href);url.searchParams.set('section',section);history.replaceState(null,'',url);
     selected='';
     render();
     content.querySelector('[data-shipment="'+CSS.escape(shipment.dataset.shipItem)+'"] [name=carrier]')?.focus();
+    return;
   }
-  const edit=event.target.closest('[data-edit]');
-  if(edit) selectGift(edit.dataset.edit);
-  if(event.target.closest('[data-new]')) selectGift('');
+  const row=event.target.closest('.admin-gift-list tbody tr');
+  if(row&&!event.target.closest('td:first-child'))return selectGift(row.querySelector('[data-edit]').dataset.edit,false,event.target.closest('[data-jump]')?.dataset.jump);
+  if(event.target.closest('[data-new]'))return selectGift('');
+  const step=event.target.closest('[data-step]');
+  if(step) {
+    const id=desk.neighbor(selected,Number(step.dataset.step));
+    if(id)selectGift(id);
+    return;
+  }
+  if(event.target.closest('[data-revert]')){
+    giftDrafts.delete(selected||newKey());
+    return selectGift(selected,true);
+  }
+  if(event.target.closest('[data-duplicate]')){
+    if(giftDrafts.has(newKey())&&!confirm('替换当前集市未保存的新增草稿？'))return;
+    const form=$('desk-editor'),values=readGift(form);
+    values.id='';values.name=(values.name.slice(0,75)+' · 副本').trim();
+    giftDrafts.set(newKey(),{values,blob:cropped.get(form)?.blob,initial:{}});
+    selectGift('');
+    $('desk-editor').elements.namedItem('name').select();
+    return;
+  }
   const reset=event.target.closest('[data-copy-reset]');
   if(reset) {
     const key=reset.dataset.copyReset;
@@ -949,8 +1112,10 @@ work.addEventListener('click',async event=>{
     clear.form.elements.file.value='';
     clear.form.querySelector('[data-crop-info]').textContent='最长边 640 像素，自动压缩到 256 KB 以内';
     paintFallbackIcon(clear.form);
+    rememberGift(clear.form);
   }
   if(event.target.closest('[data-logout]')) {
+    if(hasDrafts()&&!confirm('退出将清除本页未保存的修改，确定退出？'))return;
     busy=true;
     try {await request('admin/logout','',{});signedOut();}
     catch(error) {if(error.status===401) signedOut();else note.textContent=error.message;}
@@ -986,7 +1151,8 @@ work.addEventListener('submit',async event=>{
     activityPage=1;
     return void loadPlayerActivity();
   }
-  const form=event.target, task=form.dataset.task, button=event.submitter||form.querySelector('.confirm');
+  const form=event.target, task=form.dataset.task, button=event.submitter||form.querySelector('.confirm')||content.querySelector('.desk-editor-actions .confirm');
+  const next=button?.hasAttribute('data-save-next')?desk.neighbor(selected,1):null;
   let body=Object.fromEntries(new FormData(form));
   const ending=task==='maze-end'||task==='game-end';
   if(task==='prize-review') body.status=event.submitter?.value;
@@ -1001,6 +1167,7 @@ work.addEventListener('submit',async event=>{
     };
   }
   if(ending) {
+    if(!desk.protectGames())return;
     const usage=form.dataset.startedDay?'这局占用的开局次数会退回开局当天。':'这局的开局日期缺失，已有计次会保留。';
     if(!confirm('结束主角正在玩的'+gameLibrary[body.game].name+'？这局不会发放通关奖励。'+usage)) return;
   }
@@ -1031,13 +1198,14 @@ work.addEventListener('submit',async event=>{
     }
   }
   busy=true;button.disabled=true;note.textContent='';
+  if(task==='gift')form.inert=true;
   try {
     if(task==='odds') {
       for(const grade of PRIZE_GRADES) body[grade]=Math.round(Number(body[grade])*100);
     }
     if(task==='gift') {
       if(body.id) {
-        const original=data.gifts.find(gift=>gift.id===body.id);
+        const original=giftContext.get(form).original;
         body.old_stock=original.stock;
         body.original=Object.fromEntries(giftFields.map(key=>[key,original[key]]));
       }
@@ -1048,14 +1216,20 @@ work.addEventListener('submit',async event=>{
     if(task==='copy') body={scope,values:Object.fromEntries(draft())};
     if(task==='links') body={links:formLinks(form)};
     const result=await request('admin/'+task,'',body);
+    if(task==='shipped'||task==='prize-review')desk.reviewed(body.item||body.id);
+    if(task==='batch-shipped')body.ids.forEach(desk.reviewed);
+    if(task==='pity'||task==='odds')desk.savedRule(form);
+    if(task==='batch-gifts'&&body.action==='remove')body.ids.forEach(id=>giftDrafts.delete(id));
     if(task==='credentials') return signedOut('已更新管理员账号，请重新登录。');
     if(task==='copy') drafts.delete(scope);
-    if(task==='gift') selected=result.id;
-    if(task==='reset') selected='';
+    if(task==='gift') { giftDrafts.delete(giftContext.get(form).key);selected=next||result.id; }
+    if(task==='reset') {selected='';giftDrafts.clear();desk.clear();}
     if(task==='links'&&workspaceAlias&&!result.links.includes(workspaceAlias)) useWorkspaceAlias(result.links[0]);
     await refresh();
+    if(next)desk.focusEditor(selected);
     note.textContent=task==='reset'
       ?body.mode==='defaults'?'主角已回到起点，各集市奖池已恢复默认。':'主角已回到起点，当前奖池已保留。'
+      :task==='gift'?'已保存「'+body.name+'」'+(next?'，已切到下一件。':'。')
       :task==='batch-gifts'?'已更新 '+body.ids.length+' 件奖品。'
       :ending?(result.refunded_day?'本局已结束，已退回 '+result.refunded_day+' 的一次开局次数。':'本局已结束。')
       :task==='prize-review'?'审批结果已更新，主角可在奖池查看。':'已保存。';
@@ -1066,7 +1240,7 @@ work.addEventListener('submit',async event=>{
       try {await refresh();}
       catch(refreshError) {note.textContent=refreshError.message;}
     }
-  } finally {busy=false;button.disabled=false;}
+  } finally {busy=false;button.disabled=false;form.inert=false;}
 });
 
 try {

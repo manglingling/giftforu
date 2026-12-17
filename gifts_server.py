@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import secrets
 import sqlite3
+import subprocess
 from collections import deque
 from contextlib import closing, contextmanager
 from datetime import date, datetime, timedelta, timezone
@@ -21,15 +22,19 @@ import time
 import webbrowser
 
 from maze_game import DEFAULT_REGION_SIZE, MAX_REGION_SIZE, MIN_REGION_SIZE, generate_maze, valid_solution
-from market_games import MARKET_DIFFICULTY, MARKET_GAMES, generate_market_game, skies_score, valid_market_solution
+from market_games import MARKET_DIFFICULTY, MARKET_GAMES, generate_market_game, valid_market_solution
 
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / 'dist'
+NODE = ROOT / 'runtime' / 'bin' / 'node'
+ARCADE_GAMES = set(MARKET_GAMES) | {'skies'}
 PRICE = 160
 MAZE_REWARD = 100
 GAME_REWARDS = {'maze': MAZE_REWARD, 'rails': 45, 'kitchen': 25, 'echo': 35, 'candy': 60, 'sort': 50, 'skies': 0}
 GAME_DIFFICULTY = {
+    'skies': {'limit': {'label': '速度上限（%）', 'default': 100, 'min': 65, 'max': 100},
+              'revives': {'label': '每局复活次数', 'default': 3, 'min': 0, 'max': 10}},
     'maze': {'region_size': {'label': '区域边长（格）', 'default': DEFAULT_REGION_SIZE,
                              'min': MIN_REGION_SIZE, 'max': MAX_REGION_SIZE}},
     **MARKET_DIFFICULTY,
@@ -669,7 +674,10 @@ class Bazaar(Store):
             row = c.execute('SELECT maze_region_size FROM workspace_settings WHERE slot=1').fetchone()
             return {'region_size': row['maze_region_size']}
         stored = c.execute('SELECT difficulty FROM game_rules WHERE game=?', (kind,)).fetchone()
-        return {**self.default_difficulty(kind), **json.loads(stored['difficulty'])}
+        options = json.loads(stored['difficulty'])
+        if kind == 'skies' and 'pace' in options:
+            options = {'limit': min(100, max(65, round(68000 / options['pace'])))}
+        return {**self.default_difficulty(kind), **options}
 
     def difficulty_override(self, kind, saved, edits):
         fields = GAME_DIFFICULTY[kind]
@@ -732,7 +740,7 @@ class Bazaar(Store):
         selected = c.execute('''SELECT game,reward,daily_limit FROM game_rules WHERE enabled=1
                                 ORDER BY display_order LIMIT 1''').fetchone()
         kind = selected['game'] if selected else 'none'
-        market_game = kind if kind in MARKET_GAMES else ''
+        market_game = kind if kind in ARCADE_GAMES else ''
         c.execute('''UPDATE workspace_settings SET games_enabled=?,game_type=?,market_game=?,maze_reward=?,
                      maze_daily_limit=?,maze_region_size=? WHERE slot=1''',
                   (enabled, 'none' if market_game else kind, market_game, selected['reward'] if selected else reward,
@@ -896,6 +904,10 @@ class Bazaar(Store):
         result = {**dict(row), 'layout': layout}
         if kind == 'skies':
             result['score'] = layout.pop('score', 0)
+            # Carry an unfinished run from the old board into the new course without another start.
+            if 'rows' in layout:
+                result['layout'] = layout = {'limit': 100, 'ticks': 0, 'started_ms': layout['started_ms']}
+            layout.setdefault('revives', self.default_difficulty(kind)['revives'])
         if preview:
             result['preview_difficulty'] = layout.pop('preview_difficulty', self.default_difficulty(kind))
         return result
@@ -910,12 +922,13 @@ class Bazaar(Store):
         if preview:
             difficulty = self.difficulty_override(kind, difficulty, data.get('difficulty', {}))
         day = None if preview else self.reserve_game_start(c, owner, settings, 'errGameLimit')
-        layout = generate_market_game(kind, difficulty)
-        while current and current['layout'] == layout:
-            layout = generate_market_game(kind, difficulty)
         round_id = secrets.token_hex(12)
         if kind == 'skies':
-            layout['started_ms'] = int(time.time() * 1000)
+            layout = {**difficulty, 'ticks': 0, 'started_ms': int(time.time() * 1000)}
+        else:
+            layout = generate_market_game(kind, difficulty)
+            while current and current['layout'] == layout:
+                layout = generate_market_game(kind, difficulty)
         if preview:
             payload = json.dumps({**layout, 'preview_difficulty': difficulty}, separators=(',', ':'))
             c.execute('''INSERT INTO market_game_previews(session,game,id,layout)
@@ -954,15 +967,62 @@ class Bazaar(Store):
             result['stars'] = c.execute('SELECT stars FROM players WHERE id=?', (owner,)).fetchone()[0]
         return result
 
+    def replay_skies(self, layout, trace):
+        if not isinstance(trace, dict) or type(trace.get('start')) is not int or not isinstance(trace.get('commands'), list):
+            raise Invalid('赛道操作记录无效', 409, 'errGameSolution')
+        commands = trace['commands']
+        elapsed = 0
+        for command in commands:
+            if not isinstance(command, list) or len(command) != 4 or any(type(n) is not int for n in command):
+                raise Invalid('赛道输入无效', 409, 'errGameSolution')
+            frames, x, y, flags = command
+            if frames < 1 or max(abs(x), abs(y)) > 100 or not 0 <= flags <= 3:
+                raise Invalid('赛道操作越界', 409, 'errGameSolution')
+            elapsed += frames
+        if elapsed > 1200:
+            raise Invalid('单次同步超出范围', 409, 'errGameSolution')
+        key = digest(json.dumps([trace['start'], commands], separators=(',', ':')))
+        if trace['start'] != layout['ticks']:
+            if key == layout.get('last_batch'):
+                return
+            raise Invalid('进度已在其他页面更新，请刷新。', 409, 'errGameReplaced')
+        if not elapsed:
+            return
+        total = elapsed + layout['ticks']
+        if time.time() * 1000 - layout['started_ms'] + 150 < total * 1000 / 60:
+            raise Invalid('进度同步过快，请稍后再试。', 409, 'errGameTiming')
+        payload = {'commands': commands, 'state': layout.get('state'), 'limit': layout['limit'],
+                   'revives': layout['revives']}
+        try:
+            proc = subprocess.run([str(NODE) if NODE.is_file() else 'node', str(ROOT / 'keyboard_replay.mjs'),
+                                   str(self.web / 'keyboard')], input=json.dumps(payload), capture_output=True,
+                                  text=True, check=True, timeout=4)
+            layout['state'] = json.loads(proc.stdout)
+        except (OSError, subprocess.SubprocessError, ValueError) as exc:
+            raise Invalid('赛道同步暂不可用，请重试。', 503, 'errServer') from exc
+        layout.update(ticks=total, last_batch=key)
+
+    def checkpoint_skies(self, c, owner, data, preview):
+        current = self.current_market_game(c, owner, 'skies', preview)
+        if not current or current['id'] != data.get('id') or current['completed'] or current['skipped']:
+            raise Invalid('本局已变更，请重新进入。', 409, 'errGameReplaced')
+        layout = current['layout']
+        self.replay_skies(layout, data.get('solution'))
+        if preview:
+            layout['preview_difficulty'] = current['preview_difficulty']
+            c.execute("UPDATE market_game_previews SET layout=? WHERE session=? AND game='skies'",
+                      (json.dumps(layout), owner))
+        else:
+            c.execute("UPDATE market_game_runs SET layout=? WHERE player=? AND game='skies'",
+                      (json.dumps(layout), owner))
+        return {'ticks': layout['ticks']}
+
     def finish_skies(self, c, owner, current, trace, preview):
         layout = current['layout']
         if not current['completed']:
-            score = skies_score(layout, trace)
-            if score is None:
-                raise Invalid('飞跃记录不完整，请重新读取本局。', 409, 'errGameSolution')
-            duration = sum(max(310, layout['pace'] - 4 * i) for i in range(len(trace)))
-            if time.time() * 1000 - layout['started_ms'] + 150 < duration:
-                raise Invalid('本局尚未结束，请稍后重试结算。', 409, 'errGameTiming')
+            self.replay_skies(layout, trace)
+            score = layout.get('state', {}).get('speed', 0)
+            layout.pop('state', None)
             current['score'] = score
             layout['score'] = score
             if preview:
@@ -986,9 +1046,20 @@ class Bazaar(Store):
             result['stars'] = c.execute('SELECT stars FROM players WHERE id=?', (owner,)).fetchone()[0]
         return result
 
+    def reset_skies_best(self, c, data):
+        round_id = text(data, 'id', 24)
+        expected = number(data, 'best_score', 1)
+        # Only clear the record the administrator actually confirmed.
+        updated = c.execute("""UPDATE market_game_runs SET best_score=0
+                               WHERE game='skies' AND player=(SELECT player FROM main_account WHERE slot=1)
+                               AND id=? AND best_score=?""", (round_id, expected))
+        if updated.rowcount != 1:
+            raise Invalid('本局或历史最高分已变更，请刷新后重新确认。', 409, 'errGameReplaced')
+        return {'best_score': 0}
+
     def end_market_game(self, c, data):
         kind, round_id = text(data, 'game', 12), text(data, 'id', 24)
-        if kind not in MARKET_GAMES:
+        if kind not in ARCADE_GAMES:
             raise Invalid('请选择有效的小游戏')
         player = c.execute('SELECT player FROM main_account WHERE slot=1').fetchone()
         current = self.market_game_status(c, player['player'], kind) if player else None
@@ -1589,6 +1660,8 @@ class Bazaar(Store):
             return self.end_maze(c, data)
         elif action == 'game-end':
             return self.end_market_game(c, data)
+        elif action == 'reset-skies-best':
+            return self.reset_skies_best(c, data)
         elif action == 'pity':
             mid, grade, limit = text(data, 'market', 25), text(data, 'grade', 1), number(data, 'limit', 1, 9999)
             self.market(mid)
@@ -1991,7 +2064,9 @@ class Handler(SimpleHTTPRequestHandler):
     def market_game_api(self, app, workspace, match, post, data, token, admin):
         namespace, kind, action = match.groups()
         preview = namespace == 'admin/game-preview'
-        if (action == 'finish' and not post) or (action == 'status' and (post or not preview)):
+        if (action in ('finish', 'checkpoint') and not post) or (action == 'status' and (post or not preview)):
+            raise Invalid('接口不存在', 404)
+        if action == 'checkpoint' and kind != 'skies':
             raise Invalid('接口不存在', 404)
         with (app.transaction() if post else closing(app.connect())) as c:
             if preview:
@@ -2009,6 +2084,8 @@ class Handler(SimpleHTTPRequestHandler):
                 settings = app.game_settings(c, kind)
                 if not settings['enabled']:
                     raise Invalid('本组当前未开放这款小游戏。', 409, 'errGameUnavailable')
+            if action == 'checkpoint':
+                return app.checkpoint_skies(c, owner, data, preview)
             if action == 'finish':
                 return app.finish_market_game(c, owner, kind, data, preview=preview)
             if post:
@@ -2054,9 +2131,11 @@ class Handler(SimpleHTTPRequestHandler):
                 size_limit = BATCH_BODY_LIMIT
             if path in ('/api/login','/api/admin/login') or (path in ('/api/admin/account','/api/admin/credentials') and admin):
                 size_limit = 1024 * 1024
+            if path in ('/api/games/skies/checkpoint', '/api/admin/game-preview/skies/checkpoint'):
+                size_limit = 48000
             data = self.body(size_limit) if post else {}
-            game = re.fullmatch(r'/api/(games|admin/game-preview)/([a-z]+)(?:/(status|finish))?', path)
-            if game and game[2] in MARKET_GAMES:
+            game = re.fullmatch(r'/api/(games|admin/game-preview)/([a-z]+)(?:/(status|finish|checkpoint))?', path)
+            if game and game[2] in ARCADE_GAMES:
                 self.json_response(self.market_game_api(app, workspace, game, post, data, token, admin))
                 return
             if post and path in ('/api/admin/item-history','/api/admin/player-activity'):

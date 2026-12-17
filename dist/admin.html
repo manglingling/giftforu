@@ -12,11 +12,12 @@
   <link rel="stylesheet" href="./admin-history.css">
   <link rel="stylesheet" href="./admin-games.css">
   <link rel="stylesheet" href="./admin-activity.css">
+  <link rel="stylesheet" href="./admin-desk.css">
 </head>
 <body class="admin-page">
   <main class="admin-shell">
     <header class="admin-header">
-      <div><p class="wordmark">BAZAAR · GIFTS</p><h1>集市送礼后台</h1><p id="admin-tenant" class="admin-tenant" hidden></p></div>
+      <div class="desk-brand"><img src="./favicon.svg" width="40" height="40" alt=""><h1>集市送礼后台</h1><p id="admin-tenant" class="admin-tenant" hidden></p></div>
       <a id="admin-player-link" class="admin-player-link" href="./" target="_blank" rel="noopener">打开玩家页面 ↗</a>
     </header>
     <form id="admin-login" class="gift-form admin-card" method="post" hidden>
@@ -29,14 +30,14 @@
     <div id="admin-workspace" hidden>
       <nav id="admin-nav" class="record-tabs" aria-label="后台管理">
         <button type="button" data-page="gifts" aria-pressed="true">奖品管理</button>
+        <button type="button" data-page="exchange">兑换管理</button>
+        <button type="button" data-page="prizeRequests">奖品申请</button>
+        <button type="button" data-page="shipping">发货管理</button>
         <button type="button" data-page="itemHistory">主角奖品记录</button>
         <button type="button" data-page="activity">主角活动</button>
-        <button type="button" data-page="prizeRequests">奖品申请</button>
-        <button type="button" data-page="exchange">兑换管理</button>
         <button type="button" data-page="copy">页面文案</button>
         <button type="button" data-page="pity">集市规则</button>
         <button type="button" data-page="games">小游戏管理</button>
-        <button type="button" data-page="shipping">发货管理</button>
         <button type="button" data-page="links">访问链接</button>
         <button type="button" data-page="account">账号与余额</button>
         <button type="button" data-logout>退出</button>

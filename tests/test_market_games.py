@@ -102,9 +102,6 @@ def sort_recycling(layout):
 
 
 def solve_market_game(kind, layout):
-    if kind == 'skies':
-        return [3 if row == '---' else row.index('.') if '.' in row else row.index('*')
-                for row in layout['rows']]
     if kind == 'rails':
         return connect_rails(layout)
     if kind == 'kitchen':
@@ -117,6 +114,158 @@ def solve_market_game(kind, layout):
 
 
 class MarketGamesTest(unittest.TestCase):
+    def test_admin_reset_skies_best_only_affects_confirmed_record(self):
+        web = Path(__file__).resolve().parents[1] / 'dist'
+        with TemporaryDirectory() as temp:
+            app = Bazaar(Path(temp) / 'a.db', web)
+            other = Bazaar(Path(temp) / 'b.db', web)
+            for group in (app, other):
+                with group.transaction() as c:
+                    group.set_account(c, {'username': 'player', 'password': 'test-player'})
+                    player = c.execute('SELECT player FROM main_account').fetchone()[0]
+                    group.admin(c, 'games', {'game_type': 'skies', 'games_enabled': 1})
+                    settings = group.game_settings(c, 'skies')
+                    run = group.start_market_game(c, player, 'skies', {}, settings)
+                    with patch('gifts_server.time.time', return_value=run['layout']['started_ms']/1000 + 10):
+                        group.finish_market_game(c, player, 'skies', {'id': run['id'],
+                            'solution': {'start': 0, 'commands': [[120, 0, 100, 0]]}})
+            with app.transaction() as c:
+                player = c.execute('SELECT player FROM main_account').fetchone()[0]
+                settings = app.game_settings(c, 'skies')
+                prior = app.current_market_game(c, player, 'skies')
+                echo = app.start_market_game(c, player, 'echo', {}, app.game_settings(c, 'echo'))
+                active = app.start_market_game(c, player, 'skies', {'replace': prior['id']}, settings)
+                body = {'id': active['id'], 'best_score': 18}
+                with patch('gifts_server.time.time', return_value=active['layout']['started_ms']/1000 + 10):
+                    app.checkpoint_skies(c, player, {'id': active['id'],
+                        'solution': {'start': 0, 'commands': [[60, 0, 100, 0]]}}, False)
+                saved = app.current_market_game(c, player, 'skies')
+                wallet = app.state(c, player)['wallet']
+                usage = app.game_usage(c, player, settings)
+                for stale in ({**body, 'id': prior['id']}, {**body, 'best_score': 8}, {}):
+                    with self.assertRaises(Invalid):
+                        app.admin(c, 'reset-skies-best', stale)
+                self.assertEqual(app.admin(c, 'reset-skies-best', body), {'best_score': 0})
+                with self.assertRaises(Invalid):
+                    app.admin(c, 'reset-skies-best', body)
+                self.assertEqual(app.current_market_game(c, player, 'skies'), {**saved, 'best_score': 0})
+                self.assertEqual(app.current_market_game(c, player, 'echo'), echo)
+                self.assertEqual(app.state(c, player)['wallet'], wallet)
+                self.assertEqual(app.game_usage(c, player, settings), usage)
+                result = app.finish_market_game(c, player, 'skies', {'id': active['id'],
+                    'solution': {'start': 60, 'commands': []}})
+                self.assertEqual((result['best_score'], result['stars']), (8, wallet['stars'] + 8))
+            with other.transaction() as c:
+                player = c.execute('SELECT player FROM main_account').fetchone()[0]
+                self.assertEqual(other.current_market_game(c, player, 'skies')['best_score'], 18)
+
+    def test_skies_scores_only_new_forward_distance(self):
+        web = Path(__file__).resolve().parents[1] / 'dist'
+        with TemporaryDirectory() as temp:
+            app = Bazaar(Path(temp) / 'a.db', web)
+            layout = dict(limit=100, revives=3, ticks=0, started_ms=0)
+
+            def play(*commands):
+                app.replay_skies(layout, {'start': layout['ticks'], 'commands': list(commands)})
+                return layout['state']
+
+            sideways = [[20, 100, 0, 0], [40, -100, 0, 0], [20, 100, 0, 0]]
+            jump = [[1, 0, 0, 1], [59, 0, 0, 0]]
+            idle = play(*(sideways * 3 + jump * 3))
+            self.assertEqual((idle['speed'], idle['revives'], idle['furthest']), (0, 3, 0))
+            forward = play([90, 0, 100, 0], [15, 0, 0, 0])
+            self.assertGreater(forward['speed'], 0)
+            retrace = play([65, 0, -100, 0], [45, 0, 100, 0], *jump)
+            self.assertEqual(retrace['speed'], forward['speed'])
+            self.assertEqual(retrace['furthest'], forward['furthest'])
+            self.assertGreater(play([70, 0, 100, 0])['speed'], forward['speed'])
+
+    def test_skies_revives_and_frontier_survive_replay_and_terminal_inputs(self):
+        web = Path(__file__).resolve().parents[1] / 'dist'
+        with TemporaryDirectory() as temp:
+            app = Bazaar(Path(temp) / 'a.db', web)
+            layout = dict(limit=100, revives=1, ticks=0, started_ms=0)
+
+            def run(frames):
+                app.replay_skies(layout, {'start': layout['ticks'], 'commands': [[frames, 0, 100, 0]],
+                                          'revives': 500, 'score': 99999})
+                return layout['state']
+
+            crash = run(240)
+            self.assertTrue(crash['player']['loss'])
+            self.assertTrue(crash['taken'])
+            second = run(200)
+            self.assertEqual(second['revives'], 0)
+            self.assertFalse(second['exhausted'])
+            self.assertEqual(second['taken'], crash['taken'])
+            self.assertEqual(second['furthest'], crash['furthest'])
+            self.assertEqual(second['speed'], crash['speed'])
+            ended = run(200)
+            self.assertTrue(ended['exhausted'])
+            self.assertEqual(ended['speed'], crash['speed'])
+            self.assertEqual(run(300), ended)
+
+    def test_skies_admin_revives_apply_next_round_and_zero_disables_revival(self):
+        web = Path(__file__).resolve().parents[1] / 'dist'
+        with TemporaryDirectory() as temp:
+            app = Bazaar(Path(temp) / 'a.db', web)
+            with app.transaction() as c:
+                app.set_account(c, {'username': 'runner', 'password': 'test-player'})
+                player = c.execute('SELECT player FROM main_account').fetchone()[0]
+                app.admin(c, 'games', {'game_type': 'skies', 'games_enabled': 1})
+                old = app.start_market_game(c, player, 'skies', {}, app.game_settings(c, 'skies'))
+                self.assertEqual(old['layout']['revives'], 3)
+                rules = [{'game': k, 'reward': v, 'enabled': 1, 'daily_limit': 0,
+                          'difficulty': {'revives': 0} if k == 'skies' else {}} for k, v in GAME_REWARDS.items()]
+                app.save_game_rules(c, {'games_enabled': 1, 'game_rules': rules})
+                self.assertEqual(app.current_market_game(c, player, 'skies')['layout']['revives'], 3)
+                with self.assertRaises(Invalid):
+                    app.difficulty_override('skies', {}, {'revives': 11})
+                with patch('gifts_server.time.time', return_value=old['layout']['started_ms']/1000 + 20):
+                    app.checkpoint_skies(c, player, {'id': old['id'], 'solution': {
+                        'start': 0, 'commands': [[490, 100, 0, 0]]}}, False)
+                    state = app.current_market_game(c, player, 'skies')['layout']['state']
+                    self.assertEqual((state['speed'], state['revives'], state['exhausted']), (0, 0, False))
+                    app.finish_market_game(c, player, 'skies', {'id': old['id'], 'solution': {
+                        'start': 490, 'commands': [[200, 100, 0, 0]]}})
+                new = app.start_market_game(c, player, 'skies', {'replace': old['id']}, app.game_settings(c, 'skies'))
+                self.assertEqual(new['layout']['revives'], 0)
+                with patch('gifts_server.time.time', return_value=new['layout']['started_ms']/1000 + 5):
+                    app.checkpoint_skies(c, player, {'id': new['id'], 'solution': {
+                        'start': 0, 'commands': [[180, -100, 0, 0]]}}, False)
+                    self.assertTrue(app.current_market_game(c, player, 'skies')['layout']['state']['exhausted'])
+
+    def test_keyboard_course_checkpoints_are_isolated_and_replayable(self):
+        web = Path(__file__).resolve().parents[1] / 'dist'
+        with TemporaryDirectory() as temp:
+            app = Bazaar(Path(temp) / 'a.db', web)
+            with app.transaction() as c:
+                app.set_account(c, {'username': 'runner', 'password': 'test-player'})
+                app.admin(c, 'games', {'game_type': 'skies', 'games_enabled': 1})
+                player = c.execute('SELECT player FROM main_account').fetchone()[0]
+                run = app.start_market_game(c, player, 'skies', {}, app.game_settings(c, 'skies'))
+                batch = {'id': run['id'], 'solution': {'start': 0, 'commands': [[60, 0, 100, 0]]}}
+                original = app.state(c, player)['wallet']['stars']
+                with patch('gifts_server.time.time', return_value=run['layout']['started_ms']/1000 + 5):
+                    for _ in range(2):
+                        self.assertEqual(app.checkpoint_skies(c, player, batch, False), {'ticks': 60})
+                    self.assertEqual(app.state(c, player)['wallet']['stars'], original)
+                    for invalid in ([[60, 0, 0, 0]], [[60, 0, 400, 0]], [[True, 1, 1, 0]], [[5000, 1, 1, 0]]):
+                        with self.assertRaises(Invalid):
+                            app.checkpoint_skies(c, player, {'id': run['id'],
+                                'solution': {'start': 0, 'commands': invalid}}, False)
+            app = Bazaar(app.db, web)
+            with app.transaction() as c, patch('gifts_server.time.time', return_value=run['layout']['started_ms']/1000 + 5):
+                resumed = app.current_market_game(c, player, 'skies')
+                self.assertEqual(resumed['layout']['state']['speed'], 8)
+                batch['solution']['start'] = 60
+                app.checkpoint_skies(c, player, batch, False)
+                result = app.finish_market_game(c, player, 'skies', {'id': run['id'],
+                    'solution': {'start': 120, 'commands': []}, 'score': 123456})
+                self.assertEqual((result['score'], result['stars']), (18, original + 18))
+                with self.assertRaises(Invalid):
+                    app.checkpoint_skies(c, player, batch, False)
+
     def test_skies_midnight_concurrent_finish_and_workspace_isolation(self):
         web = Path(__file__).resolve().parents[1] / 'dist'
         with TemporaryDirectory() as temp, patch('gifts_server.datetime') as clock:
@@ -131,7 +280,7 @@ class MarketGamesTest(unittest.TestCase):
                 player = c.execute('SELECT player FROM main_account').fetchone()[0]
                 previous = app.state(c, player)['wallet']['stars']
                 run = app.start_market_game(c, player, 'skies', {}, app.game_settings(c, 'skies'))
-                trace = [row.index('.') for row in run['layout']['rows'][:7]] + [1]
+                trace = {'start': 0, 'commands': [[60, 0, 100, 0]]}
             clock.now.return_value = datetime(2026, 12, 13, 0, 0, 6, tzinfo=BEIJING_TIME)
 
             def finish():
@@ -141,12 +290,12 @@ class MarketGamesTest(unittest.TestCase):
             with patch('gifts_server.time.time', return_value=run['layout']['started_ms']/1000 + 8):
                 with ThreadPoolExecutor(max_workers=2) as pool:
                     results = [pool.submit(finish) for _ in range(2)]
-                    self.assertEqual([f.result()['stars'] for f in results], [previous + 7] * 2)
+                    self.assertEqual([f.result()['stars'] for f in results], [previous + 8] * 2)
             with app.transaction() as c:
                 settings = app.game_settings(c, 'skies')
                 self.assertEqual(app.game_usage(c, player, settings)['used'], 0)
                 next_run = app.start_market_game(c, player, 'skies', {'replace': run['id']}, settings)
-                self.assertEqual(next_run['best_score'], 7)
+                self.assertEqual(next_run['best_score'], 8)
                 self.assertEqual(next_run['started_day'], '2026-12-13')
                 self.assertEqual(run['started_day'], '2026-12-12')
             with other.transaction() as c:
@@ -169,21 +318,14 @@ class MarketGamesTest(unittest.TestCase):
                 c.execute("DELETE FROM game_rules WHERE game='skies'")
                 initial = app.state(c, hero)['wallet']['stars']
 
-            for stars_collected, expected, best in [(1, 11, 11), (0, 0, 11), (1, 0, 11), (3, 8, 19)]:
+            for frames, expected, best in [(60, 8, 8), (30, 0, 8), (60, 0, 8), (120, 10, 18)]:
                 app = Bazaar(path, web)
                 with app.transaction() as c:
                     settings = app.game_settings(c, 'skies')
                     self.assertTrue(settings['enabled'])
                     old = app.current_market_game(c, hero, 'skies')
                     challenge = app.start_market_game(c, hero, 'skies', {'replace': old['id']} if old else {}, settings)
-                    trace = []
-                    for row in challenge['layout']['rows'][:7]:
-                        if '*' in row and stars_collected:
-                            trace.append(row.index('*'))
-                            stars_collected -= 1
-                        else:
-                            trace.append(row.index('.'))
-                    trace.append(1)  # First gap ends the run.
+                    trace = {'start': 0, 'commands': [[frames, 0, 100, 0]]}
                     answer = {'id': challenge['id'], 'solution': trace, 'score': 999999}
                     with self.assertRaises(Invalid):
                         app.finish_market_game(c, hero, 'skies', answer)
@@ -196,12 +338,12 @@ class MarketGamesTest(unittest.TestCase):
                 self.assertEqual(c.execute("SELECT count(*) FROM player_activity WHERE kind='game_finish'").fetchone()[0], 4)
                 admin = digest(token)
                 preview = app.start_market_game(c, admin, 'skies', {}, preview=True)
-                proof = solve_market_game('skies', preview['layout'])
+                proof = {'start': 0, 'commands': [[240, 0, 100, 0]]}
                 with patch('gifts_server.time.time', return_value=preview['layout']['started_ms']/1000 + 2000):
                     result = app.finish_market_game(c, admin, 'skies', {'id': preview['id'], 'solution': proof}, preview=True)
                 self.assertEqual(result['reward'], 0)
-                self.assertEqual(app.state(c, hero)['wallet']['stars'], initial + 19)
-                self.assertEqual(app.current_market_game(c, hero, 'skies')['best_score'], 19)
+                self.assertEqual(app.state(c, hero)['wallet']['stars'], initial + 18)
+                self.assertEqual(app.current_market_game(c, hero, 'skies')['best_score'], 18)
                 app.reset_player(c, {'mode': 'keep', 'confirm': '重置'})
                 self.assertIsNone(app.current_market_game(c, hero, 'skies'))
 

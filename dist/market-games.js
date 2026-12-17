@@ -1,6 +1,8 @@
 import {request} from './api.js';
 import {gameLibrary,matchesPreviewDifficulty} from './game-library.js';
 import {marketGameBoards} from './market-game-boards.js';
+import {wakeChimes} from './echo.js';
+import {prepareScene,meter,celebrate} from './arcade-art.js';
 
 const count=new Intl.NumberFormat('zh-CN');
 const sameRound=(a,b)=>a?.id===b?.id&&a?.completed===b?.completed&&a?.skipped===b?.skipped;
@@ -47,7 +49,9 @@ export function createMarketGames(preview) {
     reset.hidden=!active||config.type==='skies';
     reset.disabled=busy;
     claim.hidden=!answer||!active||busy;
-    host.inert=busy||!active||Boolean(answer);
+    const practice=config.type==='echo'&&(!round||round.skipped);
+    host.inert=busy||(!active&&!practice)||Boolean(answer);
+    if(practice&&!preview) start.textContent='开始挑战';
     find('reward').textContent=preview?'管理员试玩':config.type==='skies'
       ?`历史最高 ${round?.best_score??0} 分 · 每超 1 分得 1 星砂`
       :`通关奖励 ${count.format(round&&!round.skipped?round.reward:config.reward)} 星砂`;
@@ -59,17 +63,22 @@ export function createMarketGames(preview) {
       :preview?'独立测试记录':'';
   }
 
-  function mount(nextRound) {
+  function mount(nextRound,autoPlay=false) {
     board?.abort();
     round=nextRound;
     answer=null;
     host.replaceChildren();
+    meter(host,round?.completed?1:0);
     panel.classList.remove('celebrating');
     panel.classList.toggle('is-won',Boolean(round?.completed));
     play.hidden=!round||Boolean(round.skipped);
     start.hidden=false;
     message.textContent=round?.skipped?'管理员已结束上一局。':round?.completed?rewardMessage():'';
-    if(round&&!round.skipped) {
+    if(config.type==='echo'&&play.hidden) {
+      play.hidden=false;
+      board=new AbortController();
+      marketGameBoards.echo(host,null,null,null,null,board.signal,preview);
+    } else if(round&&!round.skipped) {
       if(round.completed) {
         host.innerHTML='<div class="arcade-win"><span aria-hidden="true">✓</span><strong>本局已通关</strong></div>';
         if(config.type==='skies') {
@@ -78,11 +87,15 @@ export function createMarketGames(preview) {
         }
       } else {
         board=new AbortController();
-        marketGameBoards[config.type](host,round.layout,loadProgress(),saveProgress,solution=>{
-          if(answer||!round||round.completed) return;
+        const roundId=round.id;
+        const checkpointPath=endpoint()+'/checkpoint';
+        const checkpoint=solution=>request(checkpointPath,'',{id:roundId,solution});
+        const begin=marketGameBoards[config.type](host,round.layout,loadProgress(),saveProgress,solution=>{
+          if(answer||!round||round.id!==roundId||round.completed) return;
           answer=structuredClone(solution);
           queueMicrotask(()=>void finish());
-        },board.signal,preview,round.best_score);
+        },board.signal,preview,()=>round?.best_score??0,checkpoint);
+        if(config.type==='echo'&&autoPlay) void begin();
       }
     }
     syncControls();
@@ -90,6 +103,7 @@ export function createMarketGames(preview) {
 
   async function load(body) {
     if(busy) return;
+    if(body&&config.type==='echo') wakeChimes();
     busy=true;
     reading=false;
     const run=++version;
@@ -103,7 +117,7 @@ export function createMarketGames(preview) {
       const candidate=result.challenge;
       previewReplace=preview&&candidate&&!matchesPreviewDifficulty(candidate,config.difficulty)?candidate.id:'';
       const nextRound=previewReplace?null:candidate;
-      if(!sameRound(nextRound,round)||!round) mount(nextRound);
+      if(!sameRound(nextRound,round)||!round) mount(nextRound,Boolean(body));
       else message.textContent=round.skipped?'管理员已结束上一局。':round.completed?rewardMessage():'';
     } catch(error) {
       if(run!==version) return;
@@ -131,7 +145,10 @@ export function createMarketGames(preview) {
       if(run===version&&!panel.hidden&&!busy) {
         usage=result.usage;
         if(!sameRound(result.challenge,round)) mount(result.challenge);
-        else syncControls();
+        else {
+          if(round&&config.type==='skies') round.best_score=result.challenge.best_score;
+          syncControls();
+        }
       }
     } catch {
       // Scheduled status checks retry without touching the current board.
@@ -153,8 +170,9 @@ export function createMarketGames(preview) {
         round={...round,...result,completed:1};
         answer=null;
         if(config.type==='skies') mount(round);
-        else board?.abort();
+        else if(config.type!=='rails') board?.abort();
         panel.classList.add('is-won','celebrating');
+        celebrate(panel);
         message.textContent=rewardMessage();
       }
     } catch(error) {
@@ -201,8 +219,11 @@ export function createMarketGames(preview) {
       if(panel.hidden) {
         const game=gameLibrary[settings.type];
         panel.dataset.game=settings.type;
+        prepareScene(panel,settings.type);
         find('title').textContent=game.name+(preview?' · 试玩':'');
-        find('rules').textContent=game.rules;
+        find('rules').textContent=settings.type==='skies'
+          ?'WASD 或方向键移动，空格跳跃，Shift 减速。手机用左侧摇杆移动，右侧跳跃。只有向前突破本局最远位置才得分。复活机会全程共用，用完后再次失误自动结算，也可随时点「结算」。'
+          :game.rules;
         find('icon').textContent=game.icon;
         panel.hidden=false;
         play.hidden=true;
@@ -213,6 +234,7 @@ export function createMarketGames(preview) {
         if(usage.day!==settings.day||('game_round' in settings&&!sameRound(settings.game_round,round))) void refreshRound();
         else {
           usage.limit=settings.daily_limit;
+          if(round&&settings.type==='skies'&&settings.game_round) round.best_score=settings.game_round.best_score;
           syncControls();
         }
       }

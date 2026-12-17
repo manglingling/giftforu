@@ -18,7 +18,7 @@
 <a id="quick-start"></a>
 ## 本地运行
 
-准备 Python 3 和支持 WebGL 2 的浏览器。以下步骤已在 Python 3.13 上验证。后端只用 Python 标准库，前端已包含 Three.js 和图标资源，克隆后即可运行。
+准备 Python 3 和支持 WebGL 2 的浏览器。Keyboard Skies 的分数校验还需要 Node.js 22 或以上版本。后端会使用项目内的 `runtime/bin/node` 或系统路径中的 `node`，无需安装 npm 依赖。
 
 ```bash
 git clone https://github.com/manglingling/giftforu.git
@@ -30,6 +30,18 @@ python gifts_server.py --serve-web --port 8092
 
 - Windows 用户也可以双击 [启动预览.cmd](启动预览.cmd)。脚本会自动选择空闲端口并打开浏览器，后续操作请沿用该端口。
 - 如果系统使用 `python3` 或 `py -3`，请用它替换示例中的 `python`。
+
+### 可选 · 导入 Keyboard Skies 资源
+
+仓库包含适配源码和[许可说明](dist/keyboard/credits.txt)。模型、贴图、音频等 33 个原版资源单独导入。其他小游戏和集市无需这一步。
+
+如需启用该游戏，请先确认相应素材的使用权限。将 [Keyboard Skies 981a2278 版本 ZIP](https://github.com/kevintngo/keyboard-skies/archive/981a2278f44415071e70e7864f734fa4f415fbf2.zip) 保存为 `keyboard-skies-981a2278.zip`，在项目根目录运行
+
+```bash
+python scripts/import_keyboard_assets.py keyboard-skies-981a2278.zip
+```
+
+脚本核对所有文件的 SHA-256 后写入 `dist/keyboard/`，跳过相同文件，遇到本地修改会停止。部署时请一起复制导入后的资源。
 
 <a id="setup"></a>
 ## 创建第一组账号
@@ -67,7 +79,7 @@ python gifts_server.py --serve-web --port 8092
 
 ### 3. 放入第一份礼物
 
-1. 在普通后台的「奖品管理」中选择地图，新增或编辑奖品，设置等级、库存和图片。可使用内置图标，也可上传图片并裁切。
+1. 在普通后台的「奖品管理」中选择地图，按名称、等级或库存筛选。可以拖入或粘贴图片后裁切，使用「复制新增」或「保存并下一件」连续编辑。全选只作用于当前筛选结果。草稿只在本页暂存，刷新或退出前请保存。
 2. 在「集市规则」中设置单掷消耗、C / B / A / S 四档概率和保底规则。在「账号与余额」中给主角准备足够的星砂。
 3. 用主角账号登录，选择同一张地图试掷。打开「记录」查看背包、兑换、已回收和已发货。回收所得与兑换所需可以分别设置。
 4. 在「主角奖品记录」查看奖品去向，在「发货管理」处理待发货礼物。实物寄送或线下兑现由送礼人安排。
@@ -98,9 +110,9 @@ python gifts_server.py --serve-web --port 8092
 | 云岛回声 | 记住风铃声，按播放顺序敲响风铃 |
 | 棉糖装盒 | 旋转并摆放不同形状的棉糖块，填满盒子 |
 | 爱心分拣 | 移动桶顶的同类物品，让每个桶只保留一种物品 |
-| 星键飞跃 | 在悬浮键盘上左右换道，收集金星，跳过路障与断层 |
+| Keyboard Skies | 操控兔子穿过 15 座悬浮键盘，收集光翼、躲避障碍、跑过金色拱门 |
 
-「星键飞跃」用左右方向键或 A / D 换道，空格跳跃。手机可以左右滑动换道，点按跳跃。每通过一排得 1 分，收集金星额外得 4 分。本局星砂奖励为 `max(0, 本局分数 − 个人历史最高分)`，首次从 0 分起算。历史纪录跨天保留，管理员试玩独立计分。玩法灵感来自 [Keyboard Skies](https://github.com/kevintngo/keyboard-skies)。
+[Keyboard Skies](https://github.com/kevintngo/keyboard-skies) 基于原版 981a2278 适配。使用方向键或 WASD 移动，空格跳跃，Shift 减速。手机使用左侧摇杆和右侧跳跃键。只有向前突破本局最远位置才计分，复活后重跑旧路、左右移动、原地跳跃都不得分。15 关共用复活次数，默认每局 3 次，管理员可设置为 0 至 10 次，下一局生效。复活时保留分数并回到当前关起点。没有复活机会时再失误、通过第 15 关或点「结算」时，领取 `max(0, 本局分数 − 个人历史最高分)` 星砂。历史纪录跨天保留，管理员试玩独立计分。
 
 每日次数按北京时间的开局日期计算。跨零点完成的游戏计入前一天，次数上限填 `0` 表示不限。后台「主角活动」可按日期查看开局、通关、奖励和其他操作记录。
 
@@ -144,6 +156,8 @@ python -m unittest discover -s tests
 遇到问题可在 [Issues](https://github.com/manglingling/giftforu/issues) 提交浏览器版本、复现步骤和预期结果。截图请遮住账号、访问别名和收件信息。
 
 ## 第三方资源
+
+Keyboard Skies 源码、着色器和构建脚本采用 MIT 许可。美术、模型、字体和音频另有授权范围，详见[原项目来源和许可说明](dist/keyboard/credits.txt)。
 
 - Three.js · [MIT 许可](dist/LICENSE)
 - IconPark 图标 · [Apache 2.0 许可](dist/gift-icons/LICENSE.txt) · [来源及修改说明](dist/gift-icons/NOTICE.txt)

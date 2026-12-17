@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>Keyboard Skies</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b2d26">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="icon" href="./icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<link rel="stylesheet" href="./game.css"><link rel="license" href="./credits.txt"></head><body>
+<svg class="library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="bolt" viewBox="0 0 47 38">
+<path d="M3 7h21l-5.2 6.4h-7A9.5 9.5 0 0 1 3 7Zm6 9h8l-4 5a7.5 7.5 0 0 1-4-5Z" fill="currentColor"/>
+<path d="M30 2h13L31 16h10L18 36l6-15h-9Z" stroke="currentColor" stroke-linejoin="round" fill="currentColor"/></symbol>
+<symbol id="cup" viewBox="0 0 30 30"><path d="M7.5 6H3c0 6 2 9 7 9M22 6h5c0 6-2 9-7 9M15 17v6m-5 2h10" stroke-width="2.2"/>
+<path d="M8 4h14c.3 7.5-2 14-7 14S7.8 12 8 4Z" fill="currentColor"/></symbol>
+<symbol id="wing" viewBox="0 0 50 19"><path fill="currentColor" stroke="none" d="M49 14C30 2 9 7 0 0c5 11 24 7 39 13-11-2-18 0-26-3 8 9 22 1 36 4Z"/></symbol>
+</svg>
+<main id="play" aria-label="Keyboard Skies">
+<canvas id="sky" aria-label="方向键移动，空格跳跃，按住 Shift 减速，穿过金色拱门。"></canvas>
+<div id="shade"></div>
+<header>
+ <section class="stats">
+  <div class="speed"><svg aria-hidden="true"><use href="#bolt"/></svg><strong id="speed">0</strong><span>分</span></div>
+  <div class="level"><span id="level">等级 1</span><div class="xp"><div id="exp"></div></div></div>
+ </section>
+ <section class="stage" aria-label="关卡进度">
+  <div class="eyebrow"><svg aria-hidden="true"><use href="#wing"/></svg><span id="stage">第 1 关</span><svg aria-hidden="true"><use href="#wing"/></svg></div>
+  <h1 id="name">开心果松林</h1>
+  <div id="road" aria-label="关卡进度" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+     <div id="done"><span id="mini"></span></div>
+     <svg id="finish" viewBox="0 0 24 27" aria-hidden="true"><path d="M4 26V3" fill="none" stroke="#ffedb2" stroke-width="2.4" stroke-linecap="round"/><path d="M5 4q5-3 10 0t8 0l-4 5 3 5q-4 2-9-.5T5 14" fill="#ffcf68"/><circle cx="4" cy="3" r="2.5" fill="#fff3ca"/></svg>
+    </div>
+ </section>
+ <section class="tools">
+  <div class="score" aria-live="polite"><span class="lives">剩余复活</span><span id="revives"></span></div>
+  <button id="settle">结算</button>
+ </section>
+</header>
+<div id="record"></div>
+<div id="hint" aria-hidden="true"><span><kbd>w</kbd><kbd>a</kbd><kbd>s</kbd><kbd>d</kbd> 移动</span><span><kbd>space</kbd> 跳跃</span><span><kbd>shift</kbd> 减速</span></div>
+<div id="pad">
+ <div id="joystick" role="group" aria-label="拖动摇杆移动，松手停止。">
+  <svg viewBox="0 0 124 124" aria-hidden="true"><path d="m54 17 8-6 8 6m37 37 6 8-6 8m-53 37 8 6 8-6m-53-53-6 8 6 8"/></svg>
+  <div id="thumb"></div>
+ </div>
+ <button id="hop">跳跃</button>
+</div>
+<div id="notice" role="status"></div><div id="pop"></div><div id="fade"></div>
+</main>
+<div id="loading">
+ <img src="./logo.webp" alt="Keyboard Skies" fetchpriority="high">
+ <div class="load-meter">
+  <div class="load-caption"><span id="load-status" role="status">正在准备云端赛道…</span><strong id="load-percent">0%</strong></div>
+  <div id="load-track" role="progressbar" aria-label="赛道加载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="load-fill"></div></div>
+ </div>
+ <button hidden>重试</button>
+</div>
+<noscript>Enable JavaScript to play Keyboard Skies.</noscript>
+<script src="./assets.js"></script><script type="module" src="./main.js"></script></body></html>

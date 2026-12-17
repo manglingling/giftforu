@@ -780,6 +780,13 @@ export function createScene(host, {position, track, market, reducedMotion, donat
   const halo=ring(burst,0,.025,0,.50,.038,haloMaterial,true,48);
   const wave=ring(burst,0,.032,0,.52,.022,waveMaterial,true,48);
   const landingGlow=glow(burst,0,.22,0,2.3,'#ffffff',0);
+  // Reuse the same glints for each landing, including a ten-draw run.
+  const glints=Array.from({length:10},(_,i)=>{
+    const light=glow(burst,0,0,0,.42,'#fff5cf',0);
+    return {light,angle:TAU*i/10,delay:(i%4)*.052};
+  });
+  const trail=Array.from({length:5},()=>glow(model,0,0,0,.48,'#ffe6ac',0));
+  trail.forEach(light=>{light.visible=false;});
   const beamMaterial=new T.ShaderMaterial({
     uniforms:{color:{value:new T.Color()},strength:{value:0}},
     vertexShader:'varying vec2 tex; void main(){ tex=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
@@ -924,6 +931,14 @@ export function createScene(host, {position, track, market, reducedMotion, donat
       const height=T.MathUtils.lerp(from.rise,to.rise,p);
       const hop=Math.sin(p*Math.PI)*(.23+Math.abs(from.rise-to.rise)*.50);
       player.position.set(T.MathUtils.lerp(from.x,to.x,p),PAWN_BASE+height+hop,T.MathUtils.lerp(from.z,to.z,p));
+      trail.forEach((light,i)=>{
+        const progress=Math.max(0,p-.11*(i+1));
+        light.visible=p<1;
+        light.position.set(T.MathUtils.lerp(from.x,to.x,progress),
+          PAWN_BASE+T.MathUtils.lerp(from.rise,to.rise,progress)+.16+Math.sin(progress*Math.PI)*.32,
+          T.MathUtils.lerp(from.z,to.z,progress));
+        light.material.opacity=(1-i*.17)*Math.sin(p*Math.PI)*.83;
+      });
       if (p>=1) { movement=null;resolve(); }
     }
     if (roll) {
@@ -931,28 +946,39 @@ export function createScene(host, {position, track, market, reducedMotion, donat
       const tumbled=Math.min(1,p/.73);
       const {x,y,z}=player.position;
       const toss=view===views.detail?1.02:1.55;
-      die.position.set(x+Math.cos(smoothAzimuth)*.64,y+1.16+Math.sin(tumbled*Math.PI)*toss,z-Math.sin(smoothAzimuth)*.64);
+      const bounce=Math.sin(Math.PI*Math.max(0,p-.73)/.27);
+      const reach=.64+.20*Math.sin(tumbled*Math.PI);
+      die.position.set(x+Math.cos(smoothAzimuth)*reach,y+1.16+4*tumbled*(1-tumbled)*toss+.13*bounce,z-Math.sin(smoothAzimuth)*reach);
       dieLight.position.copy(die.position);
-      if(p<.73) die.rotation.set(p*12.7,p*18.0,p*9.2);
-      else die.rotation.set(...upAngles[roll.value]);
+      dieLight.material.opacity=.46+.52*bounce+.22*Math.sin(tumbled*Math.PI);
+      const [rx,ry,rz]=upAngles[roll.value];
+      const spin=1-(1-tumbled)**1.55;
+      die.rotation.set((TAU*2+rx)*spin,(TAU*2+ry)*spin,(TAU+rz)*spin);
       if (p>=1) { const {resolve}=roll;roll=null;die.visible=dieLight.visible=false;resolve(); }
     }
     if(landing) {
       const {start,duration,resolve}=landing;
       const p=T.MathUtils.clamp((now-start)/duration,0,1);
       const phase=reducedMotion?.22:p;
-      const falloff=(1-phase)**1.5;
+      const falloff=1-T.MathUtils.smoothstep(phase,.12,1);
       const outward=1-(1-phase)**2;
-      halo.scale.setScalar(1+.16*outward);
-      wave.scale.setScalar(.94+1.70*outward);
+      halo.scale.setScalar(.85+.48*outward);
+      wave.scale.setScalar(.72+2.35*outward);
       haloMaterial.opacity=.88*falloff;
       waveMaterial.opacity=.64*falloff;
       sparkMaterial.opacity=.94*falloff;
-      beamMaterial.uniforms.strength.value=1.08*falloff;
-      landingGlow.material.opacity=.72*falloff;
+      beamMaterial.uniforms.strength.value=1.18*falloff;
+      landingGlow.material.opacity=(.5+.42*Math.cos(phase*Math.PI*2)**2)*falloff;
+      glints.forEach(({light,angle,delay})=>{
+        const u=Math.max(0,(phase-delay)/(1-delay));
+        const radius=.32+1.08*Math.sin(u*2);
+        light.position.set(Math.cos(angle+u)*radius,.26+1.26*u,Math.sin(angle+u)*radius);
+        light.material.opacity=Math.sin(u*Math.PI)*(.64+.36*Math.cos(18*u+angle));
+      });
       sparks.forEach(({angle,speed,height,model})=>{
         const radius=.35+speed*outward;
-        model.position.set(Math.cos(angle)*radius,.10+height*outward,Math.sin(angle)*radius);
+        model.position.set(Math.cos(angle)*radius,.10+height*(outward-.74*phase**3),Math.sin(angle)*radius);
+        model.rotation.z=angle+phase*5;
         model.rotation.y=angle+phase*4;
       });
       if(p>=1) { landing=null;burst.visible=false;resolve(); }
@@ -1036,6 +1062,9 @@ export function createScene(host, {position, track, market, reducedMotion, donat
       waveMaterial.color.set(color);
       sparkMaterial.color.set(color);
       landingGlow.material.color.set(color);
+      const spread=grade==='S'?1.32:grade==='A'?1.14:1;
+      burst.scale.setScalar(spread);
+      glints.forEach(({light},i)=>light.material.color.set(i%2?color:'#fff5cf'));
       beamMaterial.uniforms.color.value.set(color);
       burst.position.copy(player.position);
       burst.visible=true;

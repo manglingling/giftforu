@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1">
+   <stop stop-color="#0e244b"/><stop offset=".33" stop-color="#28668a"/><stop offset=".58" stop-color="#64b7bc"/><stop offset=".73" stop-color="#ffe0b0"/><stop offset="1" stop-color="#6c91ae"/>
+  </linearGradient>
+  <linearGradient id="haze" x2=".1" y2="1">
+   <stop stop-color="#ffebc9"/><stop offset=".18" stop-color="#fad9bd"/><stop offset=".55" stop-color="#baaed0"/><stop offset="1" stop-color="#6e84b4"/>
+  </linearGradient>
+  <linearGradient id="cloud" x2=".12" y2="1">
+   <stop stop-color="#badadf"/><stop offset=".3" stop-color="#90b2ce"/><stop offset=".75" stop-color="#5777a4"/><stop offset="1" stop-color="#284770"/>
+  </linearGradient>
+  <linearGradient id="rock" x2=".7" y2="1"><stop stop-color="#447d8b"/><stop offset="1" stop-color="#1f4166"/></linearGradient>
+  <linearGradient id="beam" x2=".2" y2="1"><stop stop-color="#84fbe2" stop-opacity="0"/><stop offset="1" stop-color="#95ffe8" stop-opacity=".24"/></linearGradient>
+  <radialGradient id="light"><stop stop-color="#ffe9bd" stop-opacity=".65"/><stop offset="1" stop-color="#fff5ce" stop-opacity="0"/></radialGradient>
+  <path id="star" d="M0-10Q1-1 7 0Q1 1 0 10Q-1 1-7 0Q-1-1 0-10" fill="#fff3c0"/>
+  <pattern id="dots" width="359" height="287" patternUnits="userSpaceOnUse">
+   <g fill="#fffde6">
+    <circle cx="18" cy="157" r="2"/><circle cx="305" cy="181" r="1.2"/><circle cx="85" cy="32" r="1.3"/>
+    <circle cx="101" cy="70" r="1.2"/><circle cx="235" cy="266" r="1.3"/><circle cx="183" cy="235" r="1"/>
+    <circle cx="316" cy="68" r="1.4"/><circle cx="266" cy="149" r="1"/><circle cx="72" cy="221" r="1.4"/>
+   </g>
+   <use href="#star" transform="translate(211 101) scale(.63)"/>
+  </pattern>
+  <path id="puff" d="M0 130Q9 83 68 92C64 53 99 26 143 38C168 -18 277 -16 296 53Q353 40 372 89Q432 70 462 130L490 210H-25Z"/>
+  <g id="isle">
+   <path d="M0 0 32 58 84 112 121 48 151 1Z" fill="url(#rock)"/>
+   <path d="M0 0 32 58 84 112 53 24 151 1 97 82 109 29 46 42Z" fill="#405284" opacity=".7"/>
+   <path d="M0 0Q58-38 151 0Q136 31 76 30Q33 27 0 0" fill="#356e79"/>
+   <ellipse cx="75" cy="0" rx="75" ry="15" fill="#78bf99"/>
+   <path d="M51 4 55-47 76-29 89-93 109-17 123-29 133 0Z" fill="#326570"/>
+   <path d="M35 5 29-23 14-32 27-33 13-50 24-48 26-77 43-60 47-65 53-46 60-53 54-34 42-23 42 5" fill="#295668"/>
+   <path d="M69 6 96 6 89 24 86 103 82 143 81 68 78 37 73 91Z" fill="#91e1dc" opacity=".76"/>
+  </g>
+ </defs>
+ <path fill="url(#sky)" d="M0 0H1600V1000H0Z"/>
+ <path fill="url(#beam)" d="M0 0H1320Q810 30 473 256T0 196Z"/>
+ <path fill="url(#beam)" d="M525 0H1600V193Q1176 176 1036 302Q791 426 525 0Z"/>
+ <path fill="url(#dots)" d="M0 0H1600V557H0Z"/>
+ <circle cx="1336" cy="214" r="180" fill="url(#light)"/>
+ <path d="M1364 157A68 68 0 1 0 1399 243A66 66 0 0 1 1364 157" fill="#fff3c8"/>
+ <use href="#star" transform="translate(1377 208) scale(1.8)"/>
+ <use href="#star" x="1412" y="179"/><use href="#star" x="263" y="260"/>
+ <path d="M0 358Q156 355 217 373H0M1127 305Q1316 280 1429 304M1395 303Q1500 276 1600 285V311Z" fill="#e5f9ee" opacity=".32"/>
+ <g opacity=".65"><use href="#isle" transform="translate(288 543) scale(.48)"/><use href="#isle" transform="translate(1220 448) scale(.5)"/></g>
+ <g fill="url(#haze)">
+  <use href="#puff" transform="translate(-175 490) scale(1.35)"/><use href="#puff" transform="translate(175 570) scale(1.4)"/>
+  <use href="#puff" transform="translate(1030 614) scale(1.5)"/><use href="#puff" transform="translate(1372 494) scale(1.25)"/>
+ </g>
+ <use href="#isle" transform="translate(56 451) scale(1.13)"/><use href="#isle" transform="translate(1364 523) scale(1.22)"/>
+ <path d="M0 698H1600V1000H0Z" fill="#acb0cc"/>
+ <g fill="url(#cloud)">
+  <use href="#puff" transform="translate(-250 607) scale(2.3)"/><use href="#puff" transform="translate(363 687) scale(2)"/>
+  <use href="#puff" transform="translate(990 622) scale(2.4)"/>
+ </g>
+ <g fill="#28456d"><use href="#puff" transform="translate(-256 804) scale(1.6)"/><use href="#puff" transform="translate(1230 799) scale(2)"/></g>
+</svg>

@@ -22,9 +22,10 @@ export function createMazeGame(preview=false) {
   const board=find('board'), feedback=find('feedback'), claim=find('claim'), next=find('new');
   const reward=find('reward'), steps=find('steps'), region=find('region'), usageLabel=find('usage');
   const zones=[...panel.querySelectorAll('[data-maze-zone]')];
+  const arrows=[...panel.querySelectorAll('[data-maze-direction]')];
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const endpoint=preview?'admin/maze-preview':'games/maze';
-  const map=document.createElement('canvas');
+  const hero=find('hero'), here=find('here'), portal=find('portal');
   if(preview) {
     find('reward-stat').hidden=true;
     start.textContent='开始试玩';
@@ -32,7 +33,7 @@ export function createMazeGame(preview=false) {
   }
   let settings, usage, round, position, route=[], moves='', visited, stepCount=0;
   let busy=false, checkingUsage=false, version=0, held='', timer, previewReplace='';
-  let mask, mapKey='', paintedVisits, marker, frame=0, gesture, blockedTimer;
+  let mask, mapKey='', paintedVisits, beaconTimer, gesture, blockedTimer;
 
   const storageKey=()=>`bazaar-maze:${preview?'preview:':''}${settings.workspace.id}`;
   const introMessage=()=>round?.skipped?'管理员已结束上一局。'
@@ -67,8 +68,12 @@ export function createMazeGame(preview=false) {
   function addVisitedCell(context,cell,left,top) {
     if(cell===round.exit_cell||paintedVisits.has(cell)) return;
     const x=cell%round.size-left,y=Math.floor(cell/round.size)-top;
-    context.fillStyle='#5e527663';
-    context.fillRect(x+.11,y+.11,.78,.78);
+    context.fillStyle='#ff81bd24';
+    context.fillRect(x+.13,y+.13,.74,.74);
+    context.beginPath();
+    context.arc(x+.5,y+.5,.12,0,Math.PI*2);
+    context.fillStyle='#ffabcfac';
+    context.fill();
     paintedVisits.add(cell);
   }
 
@@ -108,100 +113,108 @@ export function createMazeGame(preview=false) {
     } catch {}
   }
 
-  function drawZone(context,size,side,left,top) {
-    const floor=context.createLinearGradient(0,0,side,side);
-    floor.addColorStop(0,'#272445');
-    floor.addColorStop(1,'#15192d');
+  function drawZone(context,size,side,left,top,zone) {
+    const floor=context.createRadialGradient(side*.42,side*.32,0,side*.5,side*.5,side*.8);
+    floor.addColorStop(0,['#202350','#21234f','#24204a','#232555'][zone]);
+    floor.addColorStop(1,'#0b1028');
     context.fillStyle=floor;
     context.fillRect(0,0,side,side);
     paintedVisits=new Set();
-    context.strokeStyle='#ad9eca';
-    context.lineWidth=.085;
-    context.lineCap='round';
-    context.beginPath();
+    const walls=new Path2D(), gates=new Path2D();
     for(let y=0;y<side;y++) for(let x=0;x<side;x++) {
-      const cell=(top+y)*size+left+x;
-      const gates=mask[cell];
+      const cell=(top+y)*size+left+x, open=mask[cell];
       if(visited.has(cell)) addVisitedCell(context,cell,left,top);
-      if(!(gates&1)) {context.moveTo(x,y);context.lineTo(x+1,y);}
-      if(!(gates&8)) {context.moveTo(x,y);context.lineTo(x,y+1);}
-      if(x===side-1&&!(gates&2)) {context.moveTo(x+1,y);context.lineTo(x+1,y+1);}
-      if(y===side-1&&!(gates&4)) {context.moveTo(x,y+1);context.lineTo(x+1,y+1);}
-      if(side===size) continue;
-      context.fillStyle='#50c5b0';
-      if(y===0&&gates&1) context.fillRect(x+.14,y,.72,.18);
-      if(x===side-1&&gates&2) context.fillRect(x+.82,y+.14,.18,.72);
-      if(y===side-1&&gates&4) context.fillRect(x+.14,y+.82,.72,.18);
-      if(x===0&&gates&8) context.fillRect(x,y+.14,.18,.72);
+      if(!(open&1)) {walls.moveTo(x,y);walls.lineTo(x+1,y);}
+      if(!(open&8)) {walls.moveTo(x,y);walls.lineTo(x,y+1);}
+      if(x===side-1&&!(open&2)) {walls.moveTo(x+1,y);walls.lineTo(x+1,y+1);}
+      if(y===side-1&&!(open&4)) {walls.moveTo(x,y+1);walls.lineTo(x+1,y+1);}
+      if(y===0&&open&1) gates.rect(x+.1,0,.8,.2);
+      if(x===side-1&&open&2) gates.rect(x+.8,y+.1,.2,.8);
+      if(y===side-1&&open&4) gates.rect(x+.1,y+.8,.8,.2);
+      if(x===0&&open&8) gates.rect(0,y+.1,.2,.8);
     }
-    context.stroke();
-    const ex=round.exit_cell%size-left+.5,ey=Math.floor(round.exit_cell/size)-top+.5;
-    if(ex>0&&ey>0&&ex<side&&ey<side) {
-      context.fillStyle='#ffda8744';
-      context.fillRect(ex-.45,ey-.45,.9,.9);
-      context.beginPath();
-      context.moveTo(ex,ey-.38);
-      context.lineTo(ex+.38,ey);
-      context.lineTo(ex,ey+.38);
-      context.lineTo(ex-.38,ey);
-      context.fillStyle='#ffdb88';
-      context.fill();
+    const width=Math.max(.085,1.25*side/board.width);
+    context.lineCap='round';
+    context.lineWidth=width*1.9;
+    context.strokeStyle='#090e2d';
+    context.stroke(walls);
+    const light=context.createLinearGradient(0,0,side,side);
+    light.addColorStop(0,'#c2b2ff');
+    light.addColorStop(.55,['#87a2e0','#8ac5db','#bc96df','#94aae9'][zone]);
+    light.addColorStop(1,'#b2a2ea');
+    context.strokeStyle=light;
+    context.lineWidth=width;
+    context.stroke(walls);
+    context.save();
+    context.fillStyle=context.shadowColor='#60ffeb';
+    context.shadowBlur=6;
+    context.fill(gates);
+    context.restore();
+    portal.hidden=zoneOf(round.exit_cell,size)!==zone;
+    if(!portal.hidden) {
+      portal.style.left=(round.exit_cell%size-left+.5)*100/side+'%';
+      portal.style.top=(Math.floor(round.exit_cell/size)-top+.5)*100/side+'%';
     }
   }
 
-  function paint(from=null) {
+  function dismissBeacon() {
+    clearTimeout(beaconTimer);
+    here.hidden=true;
+    hero.classList.remove('locating');
+  }
+
+  function locate(manual=false) {
+    if(!round||panel.hidden||play.hidden) return;
+    dismissBeacon();
+    if(manual) {
+      paint();
+      hero.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
+    here.textContent=position===round.exit_cell?'已到达出口':'你在这里';
+    here.hidden=false;
+    // Restart the pulse even when the player clicks twice without moving.
+    void hero.offsetWidth;
+    hero.classList.add('locating');
+    beaconTimer=setTimeout(dismissBeacon,manual?2200:1600);
+  }
+
+  function paint(glide=false) {
     if(panel.hidden||play.hidden||!round) return;
-    const backing=Math.round(board.getBoundingClientRect().width*Math.min(2,devicePixelRatio||1));
-    if(!backing) return;
-    cancelAnimationFrame(frame);
     const size=round.size,side=zoneSpan(size),zone=zoneOf(position,size);
     const left=(zone%2)*side,top=Math.floor(zone/2)*side;
-    const context=ink(board,backing), tile=backing/side;
-    const key=`${round.id}:${zone}:${backing}`;
-    const mapContext=ink(map,backing);
-    mapContext.setTransform(tile,0,0,tile,0,0);
-    if(mapKey!==key) {
-      mapKey=key;
-      drawZone(mapContext,size,side,left,top);
-    } else addVisitedCell(mapContext,position,left,top);
-    if(board.dataset.region!==String(zone)) {
+    const col=position%size-left,row=Math.floor(position/size)-top;
+    const x=(col+.5)*100/side+'%',y=(row+.5)*100/side+'%';
+    const changed=board.dataset.region!==String(zone);
+    // Keep the player in an unclipped layer. Its position never depends on a canvas frame.
+    hero.classList.toggle('moving',glide&&!changed&&!motion.matches);
+    hero.style.left=x;
+    hero.style.top=y;
+    hero.setAttribute('aria-label',`我的位置，第 ${row+1} 行，第 ${col+1} 列`);
+    for(const arrow of arrows) {
+      const flag=directions[arrow.dataset.mazeDirection][2];
+      arrow.toggleAttribute('data-open',position!==round.exit_cell&&Boolean(mask[position]&flag));
+    }
+    here.style.left=`clamp(42px, ${x}, 100% - 42px)`;
+    here.style.top=y;
+    here.classList.toggle('below',row<side/2);
+    if(changed) {
       board.dataset.region=String(zone);
       region.textContent=side===size?'单区迷宫':`所在区域 · ${zoneNames[zone]}`;
       zones.forEach((node,index)=>node.setAttribute('aria-current',String(side!==size&&index===zone)));
+      panel.classList.toggle('single-zone',side===size);
     }
     steps.textContent=amount.format(stepCount);
-    const x=position%size-left+.5,y=Math.floor(position/size)-top+.5;
-    function markerAt(px,py) {
-      marker={x:px,y:py,zone};
-      context.resetTransform();
-      context.drawImage(map,0,0);
-      context.setTransform(tile,0,0,tile,0,0);
-      context.beginPath();
-      context.arc(px,py,.45,0,Math.PI*2);
-      context.fillStyle='#ffd98358';
-      context.fill();
-      context.beginPath();
-      context.arc(px,py,.31,0,Math.PI*2);
-      context.fillStyle='#ffe6a5';
-      context.fill();
-      context.strokeStyle='#6e413c';
-      context.lineWidth=.08;
-      context.stroke();
-      context.beginPath();
-      context.arc(px-.07,py-.07,.075,0,Math.PI*2);
-      context.fillStyle='#fff7de';
-      context.fill();
-    }
-    if(from&&marker?.zone===zone&&!motion.matches) {
-      const previous=marker, began=performance.now();
-      const glide=time=>{
-        const part=Math.max(0,Math.min(1,(time-began)/72));
-        const eased=1-(1-part)**2;
-        markerAt(previous.x+(x-previous.x)*eased,previous.y+(y-previous.y)*eased);
-        if(part<1) frame=requestAnimationFrame(glide);
-      };
-      frame=requestAnimationFrame(glide);
-    } else markerAt(x,y);
+    const width=board.getBoundingClientRect().width;
+    if(!width) return;
+    const backing=Math.round(width*Math.min(3,Math.max(2,devicePixelRatio||1)));
+    const tile=backing/side, key=`${round.id}:${zone}:${backing}`;
+    const context=ink(board,backing);
+    context.setTransform(tile,0,0,tile,0,0);
+    if(mapKey!==key) {
+      board.parentElement.style.setProperty('--cell',width/side+'px');
+      drawZone(context,size,side,left,top,zone);
+      mapKey=key;
+    } else addVisitedCell(context,position,left,top);
   }
 
   function completed(payout,celebrate=false) {
@@ -214,9 +227,8 @@ export function createMazeGame(preview=false) {
   }
 
   function setRound(challenge) {
-    cancelAnimationFrame(frame);
+    dismissBeacon();
     mapKey='';
-    marker=null;
     panel.classList.remove('celebrating');
     panel.classList.toggle('is-won',Boolean(challenge?.completed));
     round=challenge;
@@ -246,6 +258,7 @@ export function createMazeGame(preview=false) {
     }
     else if(position===round.exit_cell) claim.hidden=false;
     paint();
+    if(!round.completed) locate();
   }
 
   async function loadRound(body,notice='') {
@@ -343,9 +356,11 @@ export function createMazeGame(preview=false) {
     delete panel.querySelector(`[data-maze-direction=${direction}]`).dataset.blocked;
     saveProgress();
     const crossed=zoneOf(position,round.size)!==before;
+    dismissBeacon();
     paint(!crossed);
     if(crossed) {
       stop();
+      locate();
       if(!motion.matches) board.animate([{opacity:.62,filter:'brightness(1.45)'},{opacity:1,filter:'brightness(1)'}],{duration:185});
     }
     if(position===round.exit_cell) {
@@ -366,7 +381,7 @@ export function createMazeGame(preview=false) {
     if(move(direction)&&held===direction) timer=setTimeout(repeat,175);
   }
 
-  panel.querySelectorAll('[data-maze-direction]').forEach(button=>{
+  arrows.forEach(button=>{
     const direction=button.dataset.mazeDirection;
     button.addEventListener('pointerdown',event=>{
       if(event.button!==0) return;
@@ -406,6 +421,7 @@ export function createMazeGame(preview=false) {
   });
   window.addEventListener('blur',stop);
   document.addEventListener('visibilitychange',()=>{if(document.hidden) stop();});
+  find('locate').addEventListener('click',()=>locate(true));
   const resize=new ResizeObserver(()=>paint());
   resize.observe(board);
   start.addEventListener('click',()=>{
@@ -439,7 +455,7 @@ export function createMazeGame(preview=false) {
       if(panel.hidden) return;
       panel.hidden=true;
       stop();
-      cancelAnimationFrame(frame);
+      dismissBeacon();
       gesture=null;
       version++;
       busy=false;

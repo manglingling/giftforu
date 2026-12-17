@@ -15,3 +15,11 @@ __pycache__/
 *.bak
 /backups/
 /dist/????????????????????????????????.txt
+
+# Optional upstream Keyboard Skies resources, restored from the original archive.
+/keyboard-skies-*.zip
+/dist/keyboard/*.bin
+/dist/keyboard/*.webp
+/dist/keyboard/*.woff2
+/dist/keyboard/icon-*.png
+/dist/keyboard/favicon.svg

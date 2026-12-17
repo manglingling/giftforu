@@ -31,23 +31,57 @@
     </section>
     <section class="maze-game" data-maze-game aria-labelledby="maze-title" hidden>
       <header class="maze-header">
-        <span class="market-game-icon maze-emblem" aria-hidden="true">✧</span>
-        <div><h1 id="maze-title">星砂迷宫</h1><p>穿过迷宫，找到金色出口</p>
+        <svg class="maze-emblem" viewBox="0 0 52 52" aria-hidden="true" fill="none">
+          <circle cx="26" cy="26" r="21" fill="#161b43" stroke="#fdd396" stroke-width="1.5"/>
+          <circle cx="26" cy="26" r="16.5" stroke="#bda8ee" stroke-dasharray="2 5"/>
+          <path d="M26 1 31 21 47 26 31 31 26 51 21 31 5 26 21 21Z" fill="#ffe3a7"/>
+          <path d="M26 8V26L21 21M26 44V26L31 31M11 26H26L21 31M41 26H26L31 21" fill="#db8e66"/>
+          <circle cx="26" cy="26" r="5" fill="#fe799f" stroke="#fff3df" stroke-width="2"/>
+        </svg>
+        <div><h1 id="maze-title">星砂迷宫</h1>
+          <p class="maze-usage" data-maze-usage hidden></p>
           <p class="preview-difficulty" data-preview-difficulty hidden></p></div>
         <nav class="game-nav" aria-label="小游戏导航">
           <a class="secondary maze-return" href="./games.html" data-games-list hidden>游戏列表</a>
           <a class="secondary maze-return" href="./" data-games-return hidden>返回集市</a>
         </nav>
       </header>
-      <p class="maze-usage" data-maze-usage hidden></p>
       <div class="maze-intro" data-maze-intro>
+        <svg class="maze-orbit" viewBox="0 0 380 200" aria-hidden="true" fill="none">
+          <g stroke="#999aed" stroke-width="1">
+            <ellipse cx="190" cy="100" rx="184" ry="46" transform="rotate(-15 190 100)" opacity=".5"/>
+            <ellipse cx="190" cy="100" rx="151" ry="72" transform="rotate(16 190 100)" stroke-dasharray="3 6" opacity=".45"/>
+            <circle cx="190" cy="100" r="88" fill="#1c214e" stroke="#9787db"/>
+          </g>
+          <g stroke-width="6" stroke-linecap="round" stroke="#ada5ff">
+            <circle cx="190" cy="100" r="76" stroke-dasharray="95 25 135 20 85 20" transform="rotate(29 190 100)"/>
+            <circle cx="190" cy="100" r="57" stroke-dasharray="90 23 86 20 60 20" transform="rotate(167 190 100)"/>
+            <circle cx="190" cy="100" r="38" stroke-dasharray="84 21 115 20" transform="rotate(-80 190 100)"/>
+            <path d="M190 24v19M114 100h19M228 100h19M190 138v19"/>
+          </g>
+          <path fill="#ffdb8e" d="M190 75Q193 97 211 100Q193 103 190 125Q187 103 169 100Q187 97 190 75M74 52l3 9 9 3-9 3-3 9-3-9-9-3 9-3ZM308 125l4 11 11 4-11 4-4 11-4-11-11-4 11-4Z"/>
+          <circle class="orbit-hero" cx="133" cy="149" r="11" fill="#ff6097" stroke="#fff" stroke-width="3"/>
+          <path d="M130 147v3m6-3v3" stroke="#4b153d" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="46" cy="165" r="4" fill="#89f3ea"/><circle cx="331" cy="32" r="6" fill="#ffc987"/>
+        </svg>
         <p data-maze-intro-text role="status">正在读取迷宫…</p>
         <button class="confirm" type="button" data-maze-start hidden>开始迷宫</button>
       </div>
       <div class="maze-play" data-maze-play hidden>
         <div class="maze-field">
-          <div class="maze-stats"><span data-maze-reward-stat>通关奖励 <strong data-maze-reward></strong></span><span>步数 <strong data-maze-steps>0</strong></span></div>
-          <div class="maze-stage"><canvas class="maze-board" data-maze-board aria-label="迷宫。滑动、方向键或屏幕方向按钮均可移动"></canvas></div>
+          <div class="maze-stats">
+            <span data-maze-reward-stat>奖励 <strong data-maze-reward></strong></span>
+            <span>步数 <strong data-maze-steps>0</strong></span>
+            <button type="button" data-maze-locate><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/><path d="M12 0v5m0 14v5M0 12h5m14 0h5"/></svg>定位我</button>
+          </div>
+          <div class="maze-stage">
+            <div class="maze-world">
+              <canvas class="maze-board" data-maze-board aria-label="迷宫。滑动、方向键或屏幕方向按钮均可移动"></canvas>
+              <div class="maze-portal" data-maze-portal hidden aria-label="出口"></div>
+              <div class="maze-hero" data-maze-hero role="img" aria-label="我的位置"><i></i></div>
+              <span class="maze-here" data-maze-here hidden>你在这里</span>
+            </div>
+          </div>
         </div>
         <aside class="maze-sidebar">
           <div class="maze-map-panel"><strong data-maze-region aria-live="polite">所在区域</strong>
@@ -55,15 +89,16 @@
               <span data-maze-zone="0">西北</span><span data-maze-zone="1">东北</span>
               <span data-maze-zone="2">西南</span><span data-maze-zone="3">东南</span>
             </div>
-            <small>青色边口可跨区</small></div>
+          </div>
+          <div class="maze-key"><span>你的位置</span><span>跨区通道</span><span>金色出口</span></div>
           <div class="maze-controls">
             <div class="maze-pad" aria-label="移动方向">
-              <button type="button" data-maze-direction="N" aria-label="向上">↑</button>
-              <button type="button" data-maze-direction="W" aria-label="向左">←</button>
-              <button type="button" data-maze-direction="S" aria-label="向下">↓</button>
-              <button type="button" data-maze-direction="E" aria-label="向右">→</button>
+              <button type="button" data-maze-direction="N" aria-label="向上"></button>
+              <button type="button" data-maze-direction="W" aria-label="向左"></button>
+              <button type="button" data-maze-direction="S" aria-label="向下"></button>
+              <button type="button" data-maze-direction="E" aria-label="向右"></button>
             </div>
-            <small>滑动棋盘或长按按钮<br>电脑可用方向键、WASD</small>
+            <small>滑动棋盘或长按方向键<br>电脑可用方向键或 WASD</small>
           </div>
         </aside>
         <footer class="maze-footer game-result">
